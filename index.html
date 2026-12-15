@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>購入かんばん 便別集計</title>
+<style>
+  /* ===== 見た目の設定（現場で変えてよい） ===== */
+  :root{
+    --ok:#1b8a3a; --ng:#d32f2f; --warn:#f2b600; --base:#1f2a44;
+    --bg:#f3f5f9; --card:#fff; --line:#cfd6e3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;background:var(--bg);color:#222;font-size:18px}
+  header{background:var(--base);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  header h1{font-size:22px;margin:0;flex:1;min-width:220px}
+  .ver{font-size:13px;opacity:.85}
+  header select,header button{font-size:16px;padding:6px 10px;border-radius:8px;border:none}
+  main{padding:12px;max-width:1200px;margin:0 auto}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  label.lb{font-weight:bold;margin-right:6px}
+  /* 作業日（手袋でも押せる大きさ） */
+  .dateRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .dbtn{width:90px;height:90px;font-size:40px;font-weight:bold;border:3px solid var(--base);background:#fff;border-radius:16px;cursor:pointer}
+  .dbtn.today{width:auto;padding:0 20px;font-size:28px}
+  #dateShow{font-size:44px;font-weight:bold;padding:8px 18px;border:3px solid var(--base);border-radius:16px;background:#fff;min-width:330px;text-align:center;cursor:pointer}
+  #workDate{position:absolute;opacity:0;width:1px;height:1px}
+  /* 便ボタン（大きく） */
+  .bins{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:14px}
+  .bin{height:120px;font-size:42px;font-weight:bold;border:4px solid var(--base);background:#fff;border-radius:18px;cursor:pointer;line-height:1.05;position:relative}
+  .bin small{display:block;font-size:22px;font-weight:bold;margin-top:4px}
+  .bin .st{position:absolute;top:4px;right:6px;font-size:15px;padding:2px 6px;border-radius:6px}
+  .bin .st.sent{background:var(--ok);color:#fff}
+  .bin .st.unsent{background:var(--warn);color:#222}
+  .bin.on{background:var(--base);color:#fff;box-shadow:0 0 0 5px #9db4ff}
+  #curBin{font-size:30px;font-weight:bold}
+  #scanBox{width:100%;font-size:20px;padding:14px;border:3px solid var(--base);border-radius:10px}
+  #andon{margin-top:10px;padding:16px;border-radius:12px;font-size:26px;font-weight:bold;text-align:center;background:#e6e9ef;color:#555}
+  #andon.ok{background:var(--ok);color:#fff}
+  #andon.ng{background:var(--ng);color:#fff;animation:blink .5s 4}
+  @keyframes blink{50%{opacity:.35}}
+  .big{font-size:40px;font-weight:bold}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:center}
+  th{background:#e8ecf3}
+  td.pn{text-align:left;font-weight:bold}
+  tr.last td{background:#fff6cc}
+  td.cur,th.cur{background:#dfe8ff}
+  tfoot td{font-weight:bold;background:#f6f0d0}
+  .btn{font-size:24px;padding:20px 22px;min-height:80px;border-radius:12px;border:none;cursor:pointer;font-weight:bold}
+  .btn.main{background:var(--ok);color:#fff}
+  .btn.sub{background:#e0e4ec;color:#222}
+  .btn.danger{background:#fff;color:var(--ng);border:2px solid var(--ng)}
+  #sendState{font-size:18px;font-weight:bold;padding:10px;border-radius:10px;margin-top:8px;display:none}
+  #sendState.ok{display:block;background:#e3f5e8;color:var(--ok)}
+  #sendState.ng{display:block;background:#fde8e8;color:var(--ng)}
+  #sendState.wait{display:block;background:#fff6cc;color:#7a5b00}
+  .steps{font-size:15px;color:#444;margin:0;padding-left:20px}
+  .log{font-size:14px;max-height:140px;overflow:auto;color:var(--ng)}
+  /* 設定・確認ダイアログ */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:10}
+  .modal.show{display:flex}
+  .modal .box{background:#fff;border-radius:14px;padding:18px;width:min(560px,94vw);max-height:90vh;overflow:auto}
+  .modal h2{margin-top:0;font-size:22px}
+  .modal input{width:100%;font-size:18px;padding:8px;margin:4px 0 12px}
+  .note{font-size:14px;color:#555}
+  .warnbox{background:#fff6cc;border-left:6px solid var(--warn);padding:8px;margin:8px 0;font-size:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title">購入かんばん 便別集計</h1>
+  <span class="ver">ver 2026-12-15b</span>
+  <select id="lang" aria-label="language">
+    <option value="ja">日本語</option>
+    <option value="id">Indonesia</option>
+    <option value="tl">Tagalog</option>
+    <option value="en">English</option>
+  </select>
+  <button id="btnSetting" data-t="setting">⚙ 設定</button>
+</header>
+
+<main>
+  <!-- 標準作業（手順） -->
+  <div class="card">
+    <ol class="steps">
+      <li data-t="step1">作業日を確認し、これから読む便のボタンを押す</li>
+      <li data-t="step2">テラのリーダーでかんばんのQRを読む（緑＝OK、赤＝NG）</li>
+      <li data-t="step3">便が終わったら「○便終了 → 保存・メール送信」を押す（その時点までの全便の表を送る）</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <div class="dateRow">
+      <label class="lb" style="font-size:26px" data-t="workDate">作業日</label>
+      <button class="dbtn" id="dPrev" aria-label="前日">◀</button>
+      <div id="dateShow"></div>
+      <input type="date" id="workDate">
+      <button class="dbtn" id="dNext" aria-label="翌日">▶</button>
+      <button class="dbtn today" id="dToday" data-t="today">今日</button>
+    </div>
+    <div class="bins" id="bins"></div>
+  </div>
+
+  <div class="card">
+    <input id="scanBox" inputmode="none" autocomplete="off" data-tp="scanHere" placeholder="ここにQRを読む">
+    <div id="andon" data-t="waiting">便を選んで読んでください</div>
+    <div class="row" style="margin-top:10px;justify-content:space-between">
+      <div><span id="curBin"></span>　<span data-t="binCount">この便の枚数</span>：<span class="big" id="binTotal">0</span></div>
+      <div><span data-t="dayCount">全便の合計</span>：<span class="big" id="dayTotal">0</span></div>
+      <button class="btn sub" id="btnUndo" data-t="undo">↶ 1枚取り消し</button>
+    </div>
+  </div>
+
+  <!-- 品番×便の山積み（Excelと同じ形） -->
+  <div class="card" style="overflow:auto">
+    <table id="matrix"></table>
+  </div>
+
+  <div class="card">
+    <button class="btn main" id="btnSend">便終了 → 保存・メール送信</button>
+    <button class="btn sub" id="btnDownload" data-t="download">Excelをこの端末に保存</button>
+    <button class="btn danger" id="btnClear" data-t="clear">データを消す（新しい日）</button>
+    <div id="sendState"></div>
+  </div>
+
+  <div class="card">
+    <b data-t="ngLog">異常の記録（二重読み・読めないQR）</b>
+    <div class="log" id="ngLog"></div>
+  </div>
+</main>
+
+<!-- 設定 -->
+<div class="modal" id="mSetting"><div class="box">
+  <h2 data-t="setting">⚙ 設定</h2>
+  <label data-t="setBins">便の数（1〜20）</label>
+  <input type="number" id="sBins" min="1" max="20">
+  <label data-t="setTo">送り先メール（複数はカンマ区切り。空欄ならGAS側の送り先）</label>
+  <input type="text" id="sTo">
+  <label data-t="setGas">GASのURL（…/exec）</label>
+  <input type="text" id="sGas" placeholder="https://script.google.com/macros/s/xxxx/exec">
+  <label data-t="setKey">合言葉（GASと同じもの）</label>
+  <input type="text" id="sKey">
+  <p class="note" data-t="setNote">この設定はこの端末にだけ保存されます。</p>
+  <button class="btn sub" id="btnTest" data-t="test">GAS接続テスト</button>
+  <button class="btn main" id="btnSaveSet" data-t="save">保存</button>
+  <div id="testState" class="note"></div>
+</div></div>
+
+<!-- 送信前の確認 -->
+<div class="modal" id="mConfirm"><div class="box">
+  <h2 data-t="confirmTitle">保存・メール送信の確認</h2>
+  <div id="confirmBody"></div>
+  <button class="btn sub" id="btnCancel" data-t="cancel">やめる</button>
+  <button class="btn main" id="btnGo" data-t="go">送信する</button>
+</div></div>
+
+<script>
+/* =========================================================
+   購入かんばん 便別集計  ver 2026-12-15b
+   ・便を選んでQRを読む → 品番ごとに山積み
+   ・全便終了で A4・1枚のExcelを作り、GAS経由で
+     Googleドライブ保存＋Gmail送信
+   ・データはこの端末（localStorage）に残る＝途中で閉じても消えない
+   ========================================================= */
+const VER = '2026-12-15b';
+const KEY_DATA = 'kkb_data_v1';
+const KEY_SET  = 'kkb_set_v1';
+
+/* ---------- 品番の取り出し（QRの読み方） ----------
+   サンプルQRでは 64文字目から「Q」の手前までが品番（例 S7606T-60270）。
+   位置がずれた時のために「数字2桁+P」〜「Q数字」でも探す。 */
+function extractPart(qr){
+  const s = qr.replace(/[\r\n]/g,'');
+  let p = '';
+  if (s.length >= 76 && s.charAt(63) === 'P'){
+    const q = s.indexOf('Q', 64);
+    if (q > 64 && q - 64 <= 20) p = s.substring(64, q);
+  }
+  if (!p){
+    const m = s.match(/\d{2}P([A-Z0-9][A-Z0-9-]{3,19})Q\d/);
+    if (m) p = m[1];
+  }
+  p = p.trim();
+  return /^[A-Z0-9][A-Z0-9-]{3,19}$/.test(p) ? p : '';
+}
+
+/* 枝番：先頭から85文字目（例 …017K2Z… の 2）
+   オーダー：100〜103文字目（例 T997）。品番＋オーダー＋枝番が同じなら同じかんばん。 */
+function extractEda(qr){ const s=qr.replace(/[\r\n]/g,''); return s.length>=85 ? s.charAt(84).trim() : ''; }
+function extractOrder(qr){ const s=qr.replace(/[\r\n]/g,''); return s.length>=103 ? s.slice(99,103).trim() : ''; }
+
+/* ---------- 言語 ---------- */
+const T = {
+ ja:{title:'購入かんばん 便別集計',setting:'⚙ 設定',step1:'作業日を確認し、これから読む便のボタンを押す',step2:'テラのリーダーでかんばんのQRを読む（緑＝OK、赤＝NG）',step3:'便が終わったら「○便終了 → 保存・メール送信」を押す（その時点までの全便の表を送る）',today:'今日',sendBin:'{b}便終了 → 保存・メール送信',dupEda:'枝番の重複！ {p} 枝番{e} はすでに{b}便で読んでいます',stSent:'送信済',stUnsent:'未送信',cBin:'送る便',cNote:'その時点までの全便の表を送ります',week:'日月火水木金土',workDate:'作業日',scanHere:'ここにQRを読む',waiting:'便を選んで読んでください',binCount:'この便の枚数',dayCount:'全便の合計',undo:'↶ 1枚取り消し',send:'全便終了 → 保存・メール送信',download:'Excelをこの端末に保存',clear:'データを消す（新しい日）',ngLog:'異常の記録（二重読み・読めないQR）',setBins:'便の数（1〜20）',setTo:'送り先メール（複数はカンマ区切り。空欄ならGAS側の送り先）',setGas:'GASのURL（…/exec）',setKey:'合言葉（GASと同じもの）',setNote:'この設定はこの端末にだけ保存されます。',test:'GAS接続テスト',save:'保存',confirmTitle:'保存・メール送信の確認',cancel:'やめる',go:'送信する',
+   bin:'便',part:'品番',total:'合計',sum:'合計',ok:'OK',noBin:'先に便を選んでください',dup:'二重読み！ すでに{b}便で読んでいます',bad:'品番が読めないQRです',undone:'取り消しました',undoNone:'この便に取り消すデータがありません',undoQ:'{b}便の最後の1枚（{p}）を取り消しますか？',
+   sending:'送信中…そのまま待ってください',sentOk:'送信しました（{t}）ドライブ保存・メール送信済み',sentNg:'送信できませんでした：{e}　→ Wi-Fiを確認してもう一度。急ぐ時は「Excelをこの端末に保存」',noGas:'設定でGASのURLを入れてください',noData:'読んだデータがありません',
+   cDate:'作業日',cParts:'品番の数',cSheets:'かんばん枚数',cTo:'送り先',cGasTo:'GASの設定どおり',zeroBins:'0枚の便があります：{l}（このままでよければ送信）',againQ:'この日は送信済みです。もう一度送りますか？',clearQ:'{d} のデータを全部消します。よろしいですか？',clearQ2:'まだ送信していません。本当に消しますか？',dateQ:'作業日を変えます。今のデータ（{d}）は未送信です。消して新しい日にしますか？',sentAt:'送信済み {t}',testOk:'つながりました',testNg:'つながりません：{e}'},
+ id:{title:'Kanban Pembelian per Pengiriman',setting:'⚙ Pengaturan',step1:'Cek tanggal kerja, tekan tombol pengiriman (bin) yang akan dibaca',step2:'Baca QR kanban dengan reader Tera (hijau=OK, merah=NG)',step3:'Setelah satu pengiriman selesai, tekan "Selesai → Simpan & Kirim" (tabel semua sampai saat ini)',today:'Hari ini',sendBin:'Bin {b} selesai → Simpan & Kirim',dupEda:'No. cabang ganda! {p} cabang {e} sudah dibaca di Bin {b}',stSent:'Terkirim',stUnsent:'Belum',cBin:'Bin',cNote:'Mengirim tabel semua bin sampai saat ini',week:'MSSRKJS',workDate:'Tanggal kerja',scanHere:'Baca QR di sini',waiting:'Pilih pengiriman lalu baca',binCount:'Jumlah pengiriman ini',dayCount:'Total semua',undo:'↶ Batal 1 lembar',send:'Selesai → Simpan & Kirim Email',download:'Simpan Excel di tablet ini',clear:'Hapus data (hari baru)',ngLog:'Catatan error (baca ganda / QR tidak terbaca)',setBins:'Jumlah pengiriman (1-20)',setTo:'Email tujuan (pisahkan dengan koma)',setGas:'URL GAS (…/exec)',setKey:'Kata kunci (sama dengan GAS)',setNote:'Pengaturan hanya disimpan di tablet ini.',test:'Tes koneksi GAS',save:'Simpan',confirmTitle:'Konfirmasi simpan & kirim',cancel:'Batal',go:'Kirim',
+   bin:'Bin',part:'No. Part',total:'Total',sum:'Total',ok:'OK',noBin:'Pilih pengiriman dulu',dup:'Baca ganda! Sudah dibaca di Bin {b}',bad:'No. part tidak terbaca',undone:'Dibatalkan',undoNone:'Tidak ada data untuk dibatalkan',undoQ:'Batalkan lembar terakhir Bin {b} ({p})?',
+   sending:'Mengirim… tunggu',sentOk:'Terkirim ({t})',sentNg:'Gagal kirim: {e} → cek Wi-Fi lalu coba lagi',noGas:'Isi URL GAS di pengaturan',noData:'Belum ada data',
+   cDate:'Tanggal',cParts:'Jumlah part',cSheets:'Jumlah kanban',cTo:'Tujuan',cGasTo:'Sesuai GAS',zeroBins:'Ada pengiriman 0 lembar: {l}',againQ:'Sudah terkirim. Kirim lagi?',clearQ:'Hapus semua data {d}?',clearQ2:'Belum terkirim. Yakin hapus?',dateQ:'Data {d} belum terkirim. Hapus dan ganti hari?',sentAt:'Terkirim {t}',testOk:'Terhubung',testNg:'Tidak terhubung: {e}'},
+ tl:{title:'Purchase Kanban bawat Biyahe',setting:'⚙ Settings',step1:'Tingnan ang petsa, pindutin ang biyahe (bin) na babasahin',step2:'Basahin ang QR ng kanban gamit ang Tera reader (berde=OK, pula=NG)',step3:'Kapag tapos ang biyahe, pindutin ang "Tapos → I-save at I-email" (lahat hanggang ngayon)',today:'Ngayon',sendBin:'Tapos Bin {b} → I-save at I-email',dupEda:'Dobleng branch no.! {p} branch {e} nabasa na sa Bin {b}',stSent:'Naipadala',stUnsent:'Hindi pa',cBin:'Bin',cNote:'Ipapadala ang talaan ng lahat hanggang ngayon',week:'LLMMHBS',workDate:'Petsa ng trabaho',scanHere:'Basahin ang QR dito',waiting:'Pumili ng biyahe at magbasa',binCount:'Bilang sa biyaheng ito',dayCount:'Kabuuan',undo:'↶ Bawiin ang 1',send:'Tapos → I-save at I-email',download:'I-save ang Excel sa tablet',clear:'Burahin ang data (bagong araw)',ngLog:'Talaan ng error (doble / hindi mabasa)',setBins:'Bilang ng biyahe (1-20)',setTo:'Email (hiwalay ng kuwit)',setGas:'GAS URL (…/exec)',setKey:'Password (pareho sa GAS)',setNote:'Sa tablet na ito lang naka-save.',test:'Subukan ang GAS',save:'I-save',confirmTitle:'Kumpirmahin',cancel:'Huwag',go:'Ipadala',
+   bin:'Bin',part:'Part No.',total:'Kabuuan',sum:'Kabuuan',ok:'OK',noBin:'Pumili muna ng biyahe',dup:'Doble! Nabasa na sa Bin {b}',bad:'Hindi mabasa ang part no.',undone:'Nabawi',undoNone:'Walang mababawi',undoQ:'Bawiin ang huli sa Bin {b} ({p})?',
+   sending:'Ipinapadala… maghintay',sentOk:'Naipadala ({t})',sentNg:'Hindi naipadala: {e} → tingnan ang Wi-Fi',noGas:'Ilagay ang GAS URL sa settings',noData:'Walang data',
+   cDate:'Petsa',cParts:'Bilang ng part',cSheets:'Bilang ng kanban',cTo:'Para kay',cGasTo:'Ayon sa GAS',zeroBins:'May biyaheng 0: {l}',againQ:'Naipadala na. Ipadala ulit?',clearQ:'Burahin lahat ng data ng {d}?',clearQ2:'Hindi pa naipadala. Burahin pa rin?',dateQ:'Hindi pa naipadala ang {d}. Burahin at palitan ang araw?',sentAt:'Naipadala {t}',testOk:'Konektado',testNg:'Hindi konektado: {e}'},
+ en:{title:'Purchase Kanban by Delivery',setting:'⚙ Settings',step1:'Check the work date and press the delivery (bin) button',step2:'Scan the kanban QR with the Tera reader (green=OK, red=NG)',step3:'When a delivery is done, press "Done → Save & Email" (sends the table so far)',today:'Today',sendBin:'Bin {b} done → Save & Email',dupEda:'Duplicate branch no.! {p} branch {e} already read in Bin {b}',stSent:'Sent',stUnsent:'Not sent',cBin:'Bin',cNote:'Sends the table of all bins so far',week:'SMTWTFS',workDate:'Work date',scanHere:'Scan QR here',waiting:'Select a delivery and scan',binCount:'This delivery',dayCount:'All deliveries',undo:'↶ Undo 1',send:'All done → Save & Email',download:'Save Excel on this tablet',clear:'Clear data (new day)',ngLog:'Error log (double scan / unreadable)',setBins:'Number of deliveries (1-20)',setTo:'Recipients (comma separated)',setGas:'GAS URL (…/exec)',setKey:'Passphrase (same as GAS)',setNote:'Saved on this tablet only.',test:'Test GAS',save:'Save',confirmTitle:'Confirm save & email',cancel:'Cancel',go:'Send',
+   bin:'Bin',part:'Part No.',total:'Total',sum:'Total',ok:'OK',noBin:'Select a delivery first',dup:'Double scan! Already read in Bin {b}',bad:'Part number not readable',undone:'Undone',undoNone:'Nothing to undo',undoQ:'Undo the last one in Bin {b} ({p})?',
+   sending:'Sending… please wait',sentOk:'Sent ({t})',sentNg:'Failed: {e} → check Wi-Fi and retry',noGas:'Enter the GAS URL in settings',noData:'No data',
+   cDate:'Date',cParts:'Parts',cSheets:'Kanban',cTo:'To',cGasTo:'GAS default',zeroBins:'Deliveries with 0: {l}',againQ:'Already sent. Send again?',clearQ:'Delete all data for {d}?',clearQ2:'Not sent yet. Really delete?',dateQ:'Data for {d} is not sent. Delete and change day?',sentAt:'Sent {t}',testOk:'Connected',testNg:'Not connected: {e}'}
+};
+let lang = localStorage.getItem('kkb_lang') || 'ja';
+const t = (k, v={}) => (T[lang][k] ?? T.ja[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+function applyLang(){
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
+  document.querySelectorAll('[data-tp]').forEach(e => e.placeholder = t(e.dataset.tp));
+  document.documentElement.lang = lang;
+  render();
+}
+
+/* ---------- データ ---------- */
+const $ = id => document.getElementById(id);
+const today = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+let set = Object.assign({bins:10, to:'', gas:'', key:''}, JSON.parse(localStorage.getItem(KEY_SET)||'{}'));
+let data = JSON.parse(localStorage.getItem(KEY_DATA)||'null') || newDay(today());
+if (!data.sent) data.sent = {};
+function newDay(d){ return {date:d, cur:0, scans:[], ng:[], sent:{}}; }
+// 便ごとの送信記録 sent[便]={at, n}：送ったときの枚数と今の枚数が同じなら「送信済」
+const binN = b => data.scans.filter(s=>s.b===b).length;
+const isSent = b => !!(data.sent[b] && data.sent[b].n === binN(b));
+const anyUnsent = () => { for (const s of data.scans) if (!isSent(s.b)) return true; return false; };
+function saveData(){ localStorage.setItem(KEY_DATA, JSON.stringify(data)); }
+function saveSet(){ localStorage.setItem(KEY_SET, JSON.stringify(set)); }
+
+/* 品番×便の山積み */
+function pile(){
+  const m = new Map();
+  for (const s of data.scans){
+    if (!m.has(s.p)) m.set(s.p, new Array(set.bins+1).fill(0));
+    const a = m.get(s.p);
+    while (a.length <= s.b) a.push(0);
+    a[s.b]++;
+  }
+  return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
+}
+function maxBin(){ return Math.max(set.bins, ...data.scans.map(s=>s.b), data.cur); }
+
+/* ---------- 画面 ---------- */
+function render(){
+  $('workDate').value = data.date;
+  const dd = new Date(data.date+'T00:00:00'), wk = t('week');
+  $('dateShow').textContent = lang==='ja'
+    ? `${dd.getFullYear()}年${dd.getMonth()+1}月${dd.getDate()}日（${wk[dd.getDay()]}）`
+    : `${data.date} (${wk[dd.getDay()]})`;
+  $('curBin').textContent = data.cur ? `${data.cur}${t('bin')}` : '';
+  $('btnSend').textContent = data.cur ? t('sendBin',{b:data.cur}) : t('send');
+  const nb = maxBin();
+  // 便ボタン
+  const binsEl = $('bins'); binsEl.innerHTML='';
+  for (let b=1; b<=nb; b++){
+    const n = binN(b);
+    const bt = document.createElement('button');
+    bt.className = 'bin' + (b===data.cur?' on':'');
+    const st = n ? (isSent(b) ? `<span class="st sent">${t('stSent')}</span>` : `<span class="st unsent">${t('stUnsent')}</span>`) : '';
+    bt.innerHTML = `${st}${b}${t('bin')}<small>${n}</small>`;
+    bt.onclick = () => { data.cur=b; saveData(); setAndon('', t('scanHere')); render(); focusScan(); };
+    binsEl.appendChild(bt);
+  }
+  $('binTotal').textContent = data.scans.filter(s=>s.b===data.cur).length;
+  $('dayTotal').textContent = data.scans.length;
+  // 表
+  const rows = pile(); const last = data.scans.length ? data.scans[data.scans.length-1].p : '';
+  let h = `<thead><tr><th>${t('part')}</th>`;
+  for (let b=1;b<=nb;b++) h += `<th class="${b===data.cur?'cur':''}">${b}${t('bin')}</th>`;
+  h += `<th>${t('total')}</th></tr></thead><tbody>`;
+  const colSum = new Array(nb+1).fill(0);
+  for (const [p,a] of rows){
+    let sum=0; h += `<tr class="${p===last?'last':''}"><td class="pn">${esc(p)}</td>`;
+    for (let b=1;b<=nb;b++){ const v=a[b]||0; sum+=v; colSum[b]+=v; h += `<td class="${b===data.cur?'cur':''}">${v||''}</td>`; }
+    h += `<td><b>${sum}</b></td></tr>`;
+  }
+  h += `</tbody><tfoot><tr><td>${t('sum')}</td>`;
+  for (let b=1;b<=nb;b++) h += `<td>${colSum[b]||''}</td>`;
+  h += `<td>${data.scans.length}</td></tr></tfoot>`;
+  $('matrix').innerHTML = h;
+  // 異常の記録
+  $('ngLog').innerHTML = data.ng.slice().reverse().map(n=>`${n.t}　${n.b?n.b+t('bin'):'—'}　${esc(n.msg)}　${esc(n.p||'')}`).join('<br>');
+}
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function setAndon(cls, msg){ const a=$('andon'); a.className=cls; a.textContent=msg; if(cls==='ng'){ void a.offsetWidth; } }
+function focusScan(){ const s=$('scanBox'); if (document.activeElement!==s) s.focus(); }
+
+/* ---------- 音（OK=短く高い、NG=長く低い3回） ---------- */
+let ac;
+function beep(ok){
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const n = ok?1:3;
+    for (let i=0;i<n;i++){
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.frequency.value = ok?1500:380; o.type = ok?'sine':'square';
+      o.connect(g); g.connect(ac.destination);
+      const st = ac.currentTime + i*0.35;
+      g.gain.setValueAtTime(0.25, st); o.start(st); o.stop(st + (ok?0.12:0.28));
+    }
+  }catch(e){}
+  if (!ok && navigator.vibrate) navigator.vibrate([300,100,300,100,300]);
+}
+
+/* ---------- 読み取り ---------- */
+const now = () => new Date().toTimeString().slice(0,8);
+function onScan(raw){
+  const qr = raw.replace(/[\r\n]+$/,'');
+  if (!qr.trim()) return;
+  if (!data.cur){ ng(t('noBin'), ''); return; }               // ポカヨケ：便を選ぶまで読めない
+  const p = extractPart(qr);
+  if (!p){ ng(t('bad'), qr.slice(0,30)); return; }            // 読めないQRは止めて知らせる
+  const dup = data.scans.find(s=>s.q===qr);
+  if (dup){ ng(t('dup',{b:dup.b}), p); return; }               // 二重読みは数えない
+  const e = extractEda(qr), o = extractOrder(qr);
+  const dupE = e && data.scans.find(s=>s.p===p && s.o===o && s.e===e);
+  if (dupE){ ng(t('dupEda',{p,e,b:dupE.b}), p+' / '+o+' / '+e); return; }  // 枝番の重複も数えない
+  data.scans.push({q:qr, p, e, o, b:data.cur, t:now()});
+  saveData(); beep(true);
+  setAndon('ok', `${t('ok')}　${p}`);
+  render();
+}
+function ng(msg, p){
+  beep(false); setAndon('ng', msg);
+  data.ng.push({t:now(), b:data.cur||0, msg, p}); saveData(); render();
+}
+// テラのリーダー（キーボード入力）：Enterで確定。Enterが来ない設定でも 0.2秒止まれば確定。
+let timer;
+$('scanBox').addEventListener('keydown', e => {
+  if (e.key==='Enter'){ e.preventDefault(); clearTimeout(timer); const v=e.target.value; e.target.value=''; onScan(v); }
+});
+$('scanBox').addEventListener('input', e => {
+  clearTimeout(timer);
+  timer = setTimeout(()=>{ const v=e.target.value; if (v.length>=60){ e.target.value=''; onScan(v); } }, 200);
+});
+// どこを触っても読み取り欄に戻る（設定画面は除く）
+document.addEventListener('click', e => {
+  if (!e.target.closest('.modal') && !e.target.closest('input,select,#dateShow')) setTimeout(focusScan, 0);
+});
+
+/* ---------- 取り消し ---------- */
+$('btnUndo').onclick = () => {
+  let i=-1; for (let k=data.scans.length-1;k>=0;k--) if (data.scans[k].b===data.cur){ i=k; break; }
+  if (i<0){ setAndon('', t('undoNone')); return; }
+  if (!confirm(t('undoQ',{b:data.cur,p:data.scans[i].p}))) return;
+  data.scans.splice(i,1); saveData(); setAndon('', t('undone')); render();
+};
+
+/* ---------- 作業日・消去 ---------- */
+function changeDate(d){
+  if (!d || d===data.date){ render(); return; }
+  if (data.scans.length && anyUnsent() && !confirm(t('dateQ',{d:data.date}))){ render(); return; }
+  if (data.scans.length && !anyUnsent() && !confirm(t('clearQ',{d:data.date}))){ render(); return; }
+  data = newDay(d); saveData(); setAndon('', t('waiting')); render();
+}
+const shift = n => { const d=new Date(data.date+'T00:00:00'); d.setDate(d.getDate()+n); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+$('workDate').onchange = e => changeDate(e.target.value);
+$('dPrev').onclick = () => changeDate(shift(-1));
+$('dNext').onclick = () => changeDate(shift(1));
+$('dToday').onclick = () => changeDate(today());
+$('dateShow').onclick = () => { const w=$('workDate'); if (w.showPicker) w.showPicker(); else w.click(); };
+$('btnClear').onclick = () => {
+  if (!confirm(t('clearQ',{d:data.date}))) return;
+  if (anyUnsent() && !confirm(t('clearQ2'))) return;
+  data = newDay(today()); saveData(); setAndon('', t('waiting')); render();
+};
+
+/* ---------- 設定 ---------- */
+$('btnSetting').onclick = () => {
+  $('sBins').value=set.bins; $('sTo').value=set.to; $('sGas').value=set.gas; $('sKey').value=set.key; $('testState').textContent='';
+  $('mSetting').classList.add('show');
+};
+$('btnSaveSet').onclick = () => {
+  set.bins = Math.min(20, Math.max(1, parseInt($('sBins').value)||10));
+  set.to = $('sTo').value.trim(); set.gas = $('sGas').value.trim(); set.key = $('sKey').value.trim();
+  saveSet(); $('mSetting').classList.remove('show'); render(); focusScan();
+};
+$('btnTest').onclick = async () => {
+  const url = $('sGas').value.trim(); $('testState').textContent='…';
+  try{ const r = await fetch(url+'?ping=1'); const j = await r.json(); $('testState').textContent = j.ok ? t('testOk') : t('testNg',{e:j.error||''}); }
+  catch(e){ $('testState').textContent = t('testNg',{e:e.message}); }
+};
+$('lang').value = lang;
+$('lang').onchange = e => { lang = e.target.value; localStorage.setItem('kkb_lang', lang); applyLang(); };
+
+/* ---------- 送信 ---------- */
+$('btnSend').onclick = () => {
+  if (!data.scans.length){ showState('ng', t('noData')); return; }
+  if (!set.gas){ showState('ng', t('noGas')); return; }
+  if (!data.cur){ showState('ng', t('noBin')); return; }
+  if (!anyUnsent() && !confirm(t('againQ'))) return;
+  const nb = maxBin(); const zero=[];
+  for (let b=1;b<=data.cur;b++) if (!data.scans.some(s=>s.b===b)) zero.push(b+t('bin'));
+  $('confirmBody').innerHTML =
+    `<p>${t('cDate')}：<b>${data.date}</b><br>${t('cBin')}：<b style="font-size:26px">${data.cur}${t('bin')}</b>　<span class="note">${t('cNote')}</span><br>${t('cParts')}：<b>${pile().length}</b><br>${t('cSheets')}：<b>${data.scans.length}</b><br>${t('cTo')}：<b>${esc(set.to||t('cGasTo'))}</b></p>` +
+    (zero.length ? `<div class="warnbox">${t('zeroBins',{l:zero.join('、')})}</div>` : '');
+  $('mConfirm').classList.add('show');
+};
+$('btnCancel').onclick = () => $('mConfirm').classList.remove('show');
+$('btnGo').onclick = async () => {
+  $('mConfirm').classList.remove('show');
+  $('btnSend').disabled = true; showState('wait', t('sending'));
+  try{
+    const {name, bytes} = makeExcel();
+    const body = JSON.stringify({key:set.key, to:set.to, date:data.date, bin:data.cur, filename:name,
+      count:data.scans.length, parts:pile().length, base64:b64(bytes)});
+    const r = await fetch(set.gas, {method:'POST', body});   // text/plain で送る（GASの決まり）
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error||'NG');
+    const at = new Date().toLocaleString('ja-JP');
+    // 送った表には全便が入っているので、データのある便をすべて「送信済」にする
+    for (const b of new Set(data.scans.map(s=>s.b))) data.sent[b] = {at, n:binN(b)};
+    saveData(); showState('ok', `${data.cur}${t('bin')}：` + t('sentOk',{t:at})); render();
+  }catch(e){
+    showState('ng', t('sentNg',{e:e.message}));
+  }finally{ $('btnSend').disabled = false; }
+};
+$('btnDownload').onclick = () => {
+  if (!data.scans.length){ showState('ng', t('noData')); return; }
+  const {name, bytes} = makeExcel();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+};
+function showState(cls,msg){ const s=$('sendState'); s.className=cls; s.textContent=msg; }
+function b64(u8){ let s=''; for (let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); }
+
+/* =========================================================
+   Excel（.xlsx）を作る  ※外部ライブラリなし・ネット不要
+   A4・1枚に収まるように「1ページに合わせる」で印刷設定
+   ========================================================= */
+function makeExcel(){
+  const nb = maxBin(), rows = pile();
+  const d = data.date.replace(/-/g,''), tm = new Date().toTimeString().slice(0,5).replace(':','');
+  const binTxt = data.cur ? `${data.cur}便終了時点` : '';
+  const name = `購入かんばん便別集計_${d}_${data.cur?data.cur+'便_':''}${tm}.xlsx`;
+  const colL = n => { let s=''; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; };
+  const xe = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const str = (r,c,v,s) => `<c r="${colL(c)}${r}" t="inlineStr" s="${s}"><is><t>${xe(v)}</t></is></c>`;
+  const num = (r,c,v,s) => v===''||v===0 ? `<c r="${colL(c)}${r}" s="${s}"/>` : `<c r="${colL(c)}${r}" s="${s}"><v>${v}</v></c>`;
+  const lastCol = nb + 3;   // No, 品番, 便…, 合計
+  let x = '', r = 1;
+  // 1行目：タイトル　2行目：作業日・作成日時・合計
+  x += `<row r="1" ht="26" customHeight="1">${str(1,1,'購入かんばん 便別集計（かんばん枚数）',1)}</row>`;
+  x += `<row r="2">${str(2,1,`作業日：${data.date}　${binTxt}　作成：${new Date().toLocaleString('ja-JP')}　　品番数：${rows.length}　　合計枚数：${data.scans.length}`,6)}</row>`;
+  r = 4;
+  let hr = `<row r="${r}" ht="22" customHeight="1">` + str(r,1,'No',2) + str(r,2,'品番',2);
+  for (let b=1;b<=nb;b++) hr += str(r,b+2,`${b}便`,2);
+  x += hr + str(r,lastCol,'合計',2) + '</row>';
+  const colSum = new Array(nb+1).fill(0);
+  rows.forEach(([p,a],i) => {
+    r++; let sum=0, rr = `<row r="${r}" ht="20" customHeight="1">` + num(r,1,i+1,4) + str(r,2,p,3);
+    for (let b=1;b<=nb;b++){ const v=a[b]||0; sum+=v; colSum[b]+=v; rr += num(r,b+2,v,4); }
+    x += rr + num(r,lastCol,sum,7) + '</row>';
+  });
+  r++;
+  let tr = `<row r="${r}" ht="22" customHeight="1">` + str(r,1,'',5) + str(r,2,'合計',5);
+  for (let b=1;b<=nb;b++) tr += num(r,b+2,colSum[b],5);
+  x += tr + num(r,lastCol,data.scans.length,5) + '</row>';
+  if (data.ng.length){ r+=2; x += `<row r="${r}">${str(r,1,`異常の記録：二重読み・読めないQR ${data.ng.length}件（数には入れていません）`,6)}</row>`; }
+  // 列幅
+  let cols = `<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/>`;
+  cols += `<col min="3" max="${nb+2}" width="${nb>10?6:7}" customWidth="1"/><col min="${lastCol}" max="${lastCol}" width="8" customWidth="1"/>`;
+  const landscape = nb > 12;
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetViews><sheetView workbookViewId="0" tabSelected="1"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="18"/>
+<cols>${cols}</cols>
+<sheetData>${x}</sheetData>
+<printOptions horizontalCentered="1"/>
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+<pageSetup paperSize="9" orientation="${landscape?'landscape':'portrait'}" fitToWidth="1" fitToHeight="1"/>
+<headerFooter><oddFooter>&amp;R購入かんばん便別集計 ver ${VER}</oddFooter></headerFooter>
+</worksheet>`;
+  /* 2枚目：読み取ったQRの元データ（トラブル時の調査用。印刷はしない） */
+  let x2 = `<row r="1">${str(1,1,'No',2)}${str(1,2,'読取時刻',2)}${str(1,3,'便',2)}${str(1,4,'品番',2)}${str(1,5,'オーダー',2)}${str(1,6,'枝番',2)}${str(1,7,'QRコード（読み取ったまま）',2)}</row>`;
+  data.scans.forEach((sc,i) => {
+    const rr = i+2;
+    x2 += `<row r="${rr}">${num(rr,1,i+1,4)}${str(rr,2,sc.t,4)}${num(rr,3,sc.b,4)}${str(rr,4,sc.p,3)}${str(rr,5,sc.o||'',4)}${str(rr,6,sc.e||'',4)}${str(rr,7,sc.q,8)}</row>`;
+  });
+  let r2 = data.scans.length + 1;
+  if (data.ng.length){
+    r2 += 2; x2 += `<row r="${r2}">${str(r2,1,'異常の記録（数に入れていないもの）',6)}</row>`;
+    data.ng.forEach(n => { r2++; x2 += `<row r="${r2}">${str(r2,2,n.t,4)}${num(r2,3,n.b,4)}${str(r2,4,n.p||'',3)}${str(r2,7,n.msg,8)}</row>`; });
+  }
+  const sheet2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+<cols><col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="5" customWidth="1"/><col min="4" max="4" width="16" customWidth="1"/><col min="5" max="6" width="8" customWidth="1"/><col min="7" max="7" width="170" customWidth="1"/></cols>
+<sheetData>${x2}</sheetData>
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+</worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="4"><font><sz val="11"/><name val="游ゴシック"/></font><font><b/><sz val="16"/><name val="游ゴシック"/></font><font><b/><sz val="11"/><name val="游ゴシック"/></font><font><sz val="10"/><name val="游ゴシック"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill></fills>
+<borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf/></cellStyleXfs>
+<cellXfs count="9">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" xfId="0" fontId="1" applyFont="1"/>
+<xf numFmtId="0" xfId="0" fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" xfId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" xfId="0" borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" xfId="0" fontId="2" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" xfId="0" fontId="3" applyFont="1"/>
+<xf numFmtId="0" xfId="0" fontId="2" borderId="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" xfId="0" fontId="3" borderId="1" applyFont="1" applyBorder="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  const files = {
+    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="便別集計" sheetId="1" r:id="rId1"/><sheet name="読取データ" sheetId="2" r:id="rId3"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'便別集計'!$A$1:$${colL(lastCol)}$${r}</definedName></definedNames></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>`,
+    'xl/worksheets/sheet1.xml': sheet,
+    'xl/worksheets/sheet2.xml': sheet2,
+    'xl/styles.xml': styles
+  };
+  return {name, bytes: zip(files)};
+}
+
+/* ZIP（無圧縮）を作る */
+const CRC = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(u){ let c=0xFFFFFFFF; for (let i=0;i<u.length;i++) c = CRC[(c^u[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function zip(files){
+  const enc = new TextEncoder(), parts=[], cen=[]; let off=0;
+  for (const [name, text] of Object.entries(files)){
+    const nb = enc.encode(name), db = enc.encode(text), crc = crc32(db);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(8,0,true);
+    lh.setUint32(14,crc,true); lh.setUint32(18,db.length,true); lh.setUint32(22,db.length,true); lh.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(lh.buffer), nb, db);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true);
+    ch.setUint32(16,crc,true); ch.setUint32(20,db.length,true); ch.setUint32(24,db.length,true); ch.setUint16(28,nb.length,true); ch.setUint32(42,off,true);
+    cen.push(new Uint8Array(ch.buffer), nb);
+    off += 30 + nb.length + db.length;
+  }
+  const cenLen = cen.reduce((s,a)=>s+a.length,0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,Object.keys(files).length,true); end.setUint16(10,Object.keys(files).length,true);
+  end.setUint32(12,cenLen,true); end.setUint32(16,off,true);
+  const all = [...parts, ...cen, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(all.reduce((s,a)=>s+a.length,0)); let p=0;
+  for (const a of all){ out.set(a,p); p+=a.length; }
+  return out;
+}
+
+/* ---------- 起動 ---------- */
+if (data.date !== today() && !data.scans.length){ data = newDay(today()); saveData(); }
+applyLang(); focusScan();
+</script>
+</body>
+</html>
