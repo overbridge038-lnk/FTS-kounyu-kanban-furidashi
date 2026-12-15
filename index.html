@@ -71,7 +71,7 @@
 <body>
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
-  <span class="ver">ver 2026-12-15d</span>
+  <span class="ver">ver 2026-12-15e</span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -158,38 +158,36 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-15d
+   購入かんばん 便別集計  ver 2026-12-15e
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
    ・データはこの端末（localStorage）に残る＝途中で閉じても消えない
    ========================================================= */
-const VER = '2026-12-15b';
+const VER = '2026-12-15e';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
-/* ---------- 品番の取り出し（QRの読み方） ----------
-   サンプルQRでは 64文字目から「Q」の手前までが品番（例 S7606T-60270）。
-   位置がずれた時のために「数字2桁+P」〜「Q数字」でも探す。 */
-function extractPart(qr){
-  const s = qr.replace(/[\r\n]/g,'');
-  let p = '';
-  if (s.length >= 76 && s.charAt(63) === 'P'){
-    const q = s.indexOf('Q', 64);
-    if (q > 64 && q - 64 <= 20) p = s.substring(64, q);
-  }
-  if (!p){
-    const m = s.match(/\d{2}P([A-Z0-9][A-Z0-9-]{3,19})Q\d/);
-    if (m) p = m[1];
-  }
-  p = p.trim();
-  return /^[A-Z0-9][A-Z0-9-]{3,19}$/.test(p) ? p : '';
+/* ---------- QRの読み方（2026-12-15d：Book1 の18枚で確認） ----------
+   例 …020P 040P 77411-26011Q3002P017K2Z0092712645118G21500101332…
+      …4020P E11PG9622T-47010Q402P017K1Z0224112645118B38600101342…
+   ・品番：「P」のあとの12文字（短い品番は前に空白）→「Q数字」の手前。空白は取る。
+   ・枝番：品番のあとの「K数字Z」の数字（1けたも2けたもある：K2Z・K15Z）。
+   ・オーダー：その「Z」のあとの数字13けたの次の4文字（例 G215・T970・U031）。
+   QRの長さや品番の長さで位置が変わるので、文字の並びで探す（決まった位置では読まない）。 */
+const PART_RE = /^[A-Z0-9][A-Z0-9-]{3,19}$/;
+function qrBody(qr){ return String(qr).replace(/[\r\n]/g,''); }
+function partPos(s){                 // 品番の場所 {p, end}（end は「Q」の位置）
+  let m = /P([ A-Z0-9-]{12})Q\d/.exec(s);                 // ふつう：12文字の欄
+  if (m && PART_RE.test(m[1].trim())) return {p:m[1].trim(), end:m.index+13};
+  m = /\dP ?([A-Z0-9][A-Z0-9-]{3,19})Q\d/.exec(s);         // 予備：欄の幅がちがう仕入先
+  if (m) return {p:m[1], end:m.index+m[0].length-2};
+  return null;
 }
-
-/* 枝番：先頭から85文字目（例 …017K2Z… の 2）
-   オーダー：100〜103文字目（例 T997）。品番＋オーダー＋枝番が同じなら同じかんばん。 */
-function extractEda(qr){ const s=qr.replace(/[\r\n]/g,''); return s.length>=85 ? s.charAt(84).trim() : ''; }
-function extractOrder(qr){ const s=qr.replace(/[\r\n]/g,''); return s.length>=103 ? s.slice(99,103).trim() : ''; }
+function extractPart(qr){ const r = partPos(qrBody(qr)); return r ? r.p : ''; }
+function tailAfterPart(qr){ const s = qrBody(qr), r = partPos(s); return r ? s.slice(r.end) : ''; }
+function extractEda(qr){ const m = /K(\d{1,3})Z/.exec(tailAfterPart(qr)); return m ? String(+m[1]) : ''; }
+function extractOrder(qr){ const m = /K\d{1,3}Z\d{13}([A-Z0-9]{4})/.exec(tailAfterPart(qr)); return m ? m[1] : ''; }
 
 /* ---------- 言語 ---------- */
 const T = {
@@ -224,6 +222,8 @@ const $ = id => document.getElementById(id);
 const today = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
 let set = Object.assign({bins:10, to:'', gas:'', key:''}, JSON.parse(localStorage.getItem(KEY_SET)||'{}'));
 let data = JSON.parse(localStorage.getItem(KEY_DATA)||'null') || newDay(today());
+// 2026-12-15d：前の版は枝番・オーダーを決まった位置で読んでいて、ずれていた。残っているデータもQR全文から読み直す
+for (const x of data.scans||[]) if (x.q){ x.e = extractEda(x.q); x.o = extractOrder(x.q); }
 if (!data.sent) data.sent = {};
 function newDay(d){ return {date:d, cur:0, scans:[], ng:[], sent:{}}; }
 // 便ごとの送信記録 sent[便]={at, n}：送ったときの枚数と今の枚数が同じなら「送信済」
