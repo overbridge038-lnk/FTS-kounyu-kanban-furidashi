@@ -75,7 +75,7 @@
 <body>
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
-  <span class="ver">ver 2026-12-16e</span>
+  <span class="ver">ver 2026-12-16f</span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -162,13 +162,13 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-16e
+   購入かんばん 便別集計  ver 2026-12-16f
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
    ・データはこの端末（localStorage）に残る＝途中で閉じても消えない
    ========================================================= */
-const VER = '2026-12-16e';
+const VER = '2026-12-16f';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -268,7 +268,7 @@ function render(){
     bt.className = 'bin' + (b===data.cur?' on':'');
     const st = n ? (isSent(b) ? `<span class="st sent">${t('stSent')}</span>` : `<span class="st unsent">${t('stUnsent')}</span>`) : '';
     bt.innerHTML = `${st}${b}${t('bin')}<small>${n}</small>`;
-    bt.onclick = () => { data.cur=b; saveData(); setAndon('', t('scanHere')); render(); focusScan(); };
+    bt.onclick = () => { data.cur=b; saveData(); setAndon('', t('scanHere')); render(); focusScan(true); };
     binsEl.appendChild(bt);
   }
   $('binTotal').textContent = data.scans.filter(s=>s.b===data.cur).length;
@@ -296,7 +296,13 @@ function render(){
 }
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function setAndon(cls, msg){ const a=$('andon'); a.className=cls; a.textContent=msg; if(cls==='ng'){ void a.offsetWidth; } }
-function focusScan(){ const s=$('scanBox'); if (document.activeElement!==s) s.focus(); }
+/* カーソルを読み取り欄へ。画面は動かさない（2026-12-16f：日付の ◀ ▶ を押すと、読み取り欄まで画面が下にずれていた）。
+   便ボタンを押したときだけ、読み取り欄が見えるところまで動かす（scroll=true）。 */
+function focusScan(scroll){
+  const s=$('scanBox');
+  if (document.activeElement!==s) s.focus({preventScroll:true});
+  if (scroll){ const r=s.getBoundingClientRect(); if (r.top<0 || r.bottom>innerHeight) s.scrollIntoView({block:'center', behavior:'smooth'}); }
+}
 
 /* ---------- 音（OK=短く高い、NG=長く低い3回） ---------- */
 let ac;
