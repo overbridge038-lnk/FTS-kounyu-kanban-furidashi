@@ -71,7 +71,7 @@
 <body>
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
-  <span class="ver">ver 2026-12-15e</span>
+  <span class="ver">ver 2026-12-16</span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -158,13 +158,13 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-15e
+   購入かんばん 便別集計  ver 2026-12-16
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
    ・データはこの端末（localStorage）に残る＝途中で閉じても消えない
    ========================================================= */
-const VER = '2026-12-15e';
+const VER = '2026-12-16';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -176,7 +176,7 @@ const KEY_SET  = 'kkb_set_v1';
    ・オーダー：その「Z」のあとの数字13けたの次の4文字（例 G215・T970・U031）。
    QRの長さや品番の長さで位置が変わるので、文字の並びで探す（決まった位置では読まない）。 */
 const PART_RE = /^[A-Z0-9][A-Z0-9-]{3,19}$/;
-function qrBody(qr){ return String(qr).replace(/[\r\n]/g,''); }
+function qrBody(qr){ return String(qr).replace(/[\r\n]/g,'').replace(/[\u0000-\u001F\u007F]/g,' '); }   // 目に見えない区切り文字は空白として読む
 function partPos(s){                 // 品番の場所 {p, end}（end は「Q」の位置）
   let m = /P([ A-Z0-9-]{12})Q\d/.exec(s);                 // ふつう：12文字の欄
   if (m && PART_RE.test(m[1].trim())) return {p:m[1].trim(), end:m.index+13};
@@ -442,7 +442,11 @@ function makeExcel(){
   const binTxt = data.cur ? `${data.cur}便終了時点` : '';
   const name = `購入かんばん便別集計_${d}_${data.cur?data.cur+'便_':''}${tm}.xlsx`;
   const colL = n => { let s=''; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; };
-  const xe = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  /* QRには目に見えない区切り文字（GS・RS・EOT など）が入る。Excelのファイルに入れられない文字なので、
+     同じ位置に見える記号（␝ ␞ ␄ …）に置きかえる（2026-12-16：入れたままだと「読取データ」が白紙になった） */
+  const xe = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, c => String.fromCharCode(c.charCodeAt(0)===127 ? 0x2421 : 0x2400 + c.charCodeAt(0)))
+                           .replace(/[\uFFFE\uFFFF]/g, '?')
+                           .replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const str = (r,c,v,s) => `<c r="${colL(c)}${r}" t="inlineStr" s="${s}"><is><t>${xe(v)}</t></is></c>`;
   const num = (r,c,v,s) => v===''||v===0 ? `<c r="${colL(c)}${r}" s="${s}"/>` : `<c r="${colL(c)}${r}" s="${s}"><v>${v}</v></c>`;
   const lastCol = nb + 3;   // No, 品番, 便…, 合計
