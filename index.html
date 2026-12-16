@@ -75,7 +75,7 @@
 <body>
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
-  <span class="ver">ver 2026-12-16d</span>
+  <span class="ver">ver 2026-12-16e</span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -162,13 +162,13 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-16d
+   購入かんばん 便別集計  ver 2026-12-16e
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
    ・データはこの端末（localStorage）に残る＝途中で閉じても消えない
    ========================================================= */
-const VER = '2026-12-16d';
+const VER = '2026-12-16e';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -198,19 +198,19 @@ const T = {
  ja:{title:'購入かんばん 便別集計',setting:'⚙ 設定',step1:'作業日を確認し、これから読む便のボタンを押す',step2:'テラのリーダーでかんばんのQRを読む（緑＝OK、赤＝NG）',step3:'便が終わったら「○便終了 → 保存・メール送信」を押す（その時点までの全便の表を送る）',today:'今日',sendBin:'{b}便終了 → 保存・メール送信',dupEda:'枝番の重複！ {p} 枝番{e} はすでに{b}便で読んでいます',stSent:'送信済',stUnsent:'未送信',cBin:'送る便',cNote:'その時点までの全便の表を送ります',week:'日月火水木金土',workDate:'作業日',scanHere:'ここにQRを読む',waiting:'便を選んで読んでください',binCount:'この便の枚数',dayCount:'全便の合計',undo:'↶ 1枚取り消し',send:'全便終了 → 保存・メール送信',download:'Excelをこの端末に保存',clear:'データを消す（新しい日）',ngLog:'異常の記録（二重読み・読めないQR）',setBins:'便の数（1〜20）',setTo:'送り先メール（複数はカンマ区切り。空欄ならGAS側の送り先）',setGas:'GASのURL（…/exec）',setKey:'合言葉（GASと同じもの）',setNote:'この設定はこの端末にだけ保存されます。',test:'GAS接続テスト',save:'保存',confirmTitle:'保存・メール送信の確認',cancel:'やめる',go:'送信する',
    bin:'便',part:'品番',total:'合計',sum:'合計',ok:'OK',noBin:'先に便を選んでください',dup:'二重読み！ すでに{b}便で読んでいます',bad:'品番が読めないQRです',undone:'取り消しました',undoNone:'この便に取り消すデータがありません',undoQ:'{b}便の最後の1枚（{p}）を取り消しますか？',
    sending:'送信中…そのまま待ってください',sentOk:'送信しました（{t}）ドライブ保存・メール送信済み',sentNg:'送信できませんでした：{e}　→ Wi-Fiを確認してもう一度。急ぐ時は「Excelをこの端末に保存」',sentNgGas:'送信できませんでした：{e}　→ ⚙設定の送り先・合言葉を確認してください（Wi-Fiの問題ではありません）',noGas:'設定でGASのURLを入れてください',noData:'読んだデータがありません',
-   cDate:'作業日',cParts:'品番の数',cSheets:'かんばん枚数',cTo:'送り先',cGasTo:'GASの設定どおり',zeroBins:'0枚の便があります：{l}（このままでよければ送信）',againQ:'この日は送信済みです。もう一度送りますか？',clearQ:'{d} のデータを全部消します。よろしいですか？',clearQ2:'まだ送信していません。本当に消しますか？',dateQ:'作業日を変えます。今のデータ（{d}）は未送信です。消して新しい日にしますか？',sentAt:'送信済み {t}',testOk:'つながりました',testNg:'つながりません：{e}'},
+   cDate:'作業日',cParts:'品番の数',cSheets:'かんばん枚数',cTo:'送り先',cGasTo:'GASの設定どおり',zeroBins:'0枚の便があります：{l}（このままでよければ送信）',againQ:'この日は送信済みです。もう一度送りますか？',clearQ:'{d} のデータを全部消します。よろしいですか？',clearQ2:'まだ送信していません。本当に消しますか？',dateQ:'作業日を変えます。今のデータ（{d}）は未送信です。消して新しい日にしますか？',sentAt:'送信済み {t}',testOk:'つながりました',switched:'読み取り中に画面が切り替わりました（直前のキーを記録）。表の枚数が合っているか確かめてください',testNg:'つながりません：{e}'},
  id:{title:'Kanban Pembelian per Pengiriman',setting:'⚙ Pengaturan',step1:'Cek tanggal kerja, tekan tombol pengiriman (bin) yang akan dibaca',step2:'Baca QR kanban dengan reader Tera (hijau=OK, merah=NG)',step3:'Setelah satu pengiriman selesai, tekan "Selesai → Simpan & Kirim" (tabel semua sampai saat ini)',today:'Hari ini',sendBin:'Bin {b} selesai → Simpan & Kirim',dupEda:'No. cabang ganda! {p} cabang {e} sudah dibaca di Bin {b}',stSent:'Terkirim',stUnsent:'Belum',cBin:'Bin',cNote:'Mengirim tabel semua bin sampai saat ini',week:'MSSRKJS',workDate:'Tanggal kerja',scanHere:'Baca QR di sini',waiting:'Pilih pengiriman lalu baca',binCount:'Jumlah pengiriman ini',dayCount:'Total semua',undo:'↶ Batal 1 lembar',send:'Selesai → Simpan & Kirim Email',download:'Simpan Excel di tablet ini',clear:'Hapus data (hari baru)',ngLog:'Catatan error (baca ganda / QR tidak terbaca)',setBins:'Jumlah pengiriman (1-20)',setTo:'Email tujuan (pisahkan dengan koma)',setGas:'URL GAS (…/exec)',setKey:'Kata kunci (sama dengan GAS)',setNote:'Pengaturan hanya disimpan di tablet ini.',test:'Tes koneksi GAS',save:'Simpan',confirmTitle:'Konfirmasi simpan & kirim',cancel:'Batal',go:'Kirim',
    bin:'Bin',part:'No. Part',total:'Total',sum:'Total',ok:'OK',noBin:'Pilih pengiriman dulu',dup:'Baca ganda! Sudah dibaca di Bin {b}',bad:'No. part tidak terbaca',undone:'Dibatalkan',undoNone:'Tidak ada data untuk dibatalkan',undoQ:'Batalkan lembar terakhir Bin {b} ({p})?',
    sending:'Mengirim… tunggu',sentOk:'Terkirim ({t})',sentNg:'Gagal kirim: {e} → cek Wi-Fi lalu coba lagi',sentNgGas:'Gagal kirim: {e} → cek email tujuan / kata kunci di pengaturan (bukan masalah Wi-Fi)',noGas:'Isi URL GAS di pengaturan',noData:'Belum ada data',
-   cDate:'Tanggal',cParts:'Jumlah part',cSheets:'Jumlah kanban',cTo:'Tujuan',cGasTo:'Sesuai GAS',zeroBins:'Ada pengiriman 0 lembar: {l}',againQ:'Sudah terkirim. Kirim lagi?',clearQ:'Hapus semua data {d}?',clearQ2:'Belum terkirim. Yakin hapus?',dateQ:'Data {d} belum terkirim. Hapus dan ganti hari?',sentAt:'Terkirim {t}',testOk:'Terhubung',testNg:'Tidak terhubung: {e}'},
+   cDate:'Tanggal',cParts:'Jumlah part',cSheets:'Jumlah kanban',cTo:'Tujuan',cGasTo:'Sesuai GAS',zeroBins:'Ada pengiriman 0 lembar: {l}',againQ:'Sudah terkirim. Kirim lagi?',clearQ:'Hapus semua data {d}?',clearQ2:'Belum terkirim. Yakin hapus?',dateQ:'Data {d} belum terkirim. Hapus dan ganti hari?',sentAt:'Terkirim {t}',testOk:'Terhubung',switched:'Layar berpindah saat membaca. Cek jumlah di tabel',testNg:'Tidak terhubung: {e}'},
  tl:{title:'Purchase Kanban bawat Biyahe',setting:'⚙ Settings',step1:'Tingnan ang petsa, pindutin ang biyahe (bin) na babasahin',step2:'Basahin ang QR ng kanban gamit ang Tera reader (berde=OK, pula=NG)',step3:'Kapag tapos ang biyahe, pindutin ang "Tapos → I-save at I-email" (lahat hanggang ngayon)',today:'Ngayon',sendBin:'Tapos Bin {b} → I-save at I-email',dupEda:'Dobleng branch no.! {p} branch {e} nabasa na sa Bin {b}',stSent:'Naipadala',stUnsent:'Hindi pa',cBin:'Bin',cNote:'Ipapadala ang talaan ng lahat hanggang ngayon',week:'LLMMHBS',workDate:'Petsa ng trabaho',scanHere:'Basahin ang QR dito',waiting:'Pumili ng biyahe at magbasa',binCount:'Bilang sa biyaheng ito',dayCount:'Kabuuan',undo:'↶ Bawiin ang 1',send:'Tapos → I-save at I-email',download:'I-save ang Excel sa tablet',clear:'Burahin ang data (bagong araw)',ngLog:'Talaan ng error (doble / hindi mabasa)',setBins:'Bilang ng biyahe (1-20)',setTo:'Email (hiwalay ng kuwit)',setGas:'GAS URL (…/exec)',setKey:'Password (pareho sa GAS)',setNote:'Sa tablet na ito lang naka-save.',test:'Subukan ang GAS',save:'I-save',confirmTitle:'Kumpirmahin',cancel:'Huwag',go:'Ipadala',
    bin:'Bin',part:'Part No.',total:'Kabuuan',sum:'Kabuuan',ok:'OK',noBin:'Pumili muna ng biyahe',dup:'Doble! Nabasa na sa Bin {b}',bad:'Hindi mabasa ang part no.',undone:'Nabawi',undoNone:'Walang mababawi',undoQ:'Bawiin ang huli sa Bin {b} ({p})?',
    sending:'Ipinapadala… maghintay',sentOk:'Naipadala ({t})',sentNg:'Hindi naipadala: {e} → tingnan ang Wi-Fi',sentNgGas:'Hindi naipadala: {e} → tingnan ang email / password sa settings (hindi problema ng Wi-Fi)',noGas:'Ilagay ang GAS URL sa settings',noData:'Walang data',
-   cDate:'Petsa',cParts:'Bilang ng part',cSheets:'Bilang ng kanban',cTo:'Para kay',cGasTo:'Ayon sa GAS',zeroBins:'May biyaheng 0: {l}',againQ:'Naipadala na. Ipadala ulit?',clearQ:'Burahin lahat ng data ng {d}?',clearQ2:'Hindi pa naipadala. Burahin pa rin?',dateQ:'Hindi pa naipadala ang {d}. Burahin at palitan ang araw?',sentAt:'Naipadala {t}',testOk:'Konektado',testNg:'Hindi konektado: {e}'},
+   cDate:'Petsa',cParts:'Bilang ng part',cSheets:'Bilang ng kanban',cTo:'Para kay',cGasTo:'Ayon sa GAS',zeroBins:'May biyaheng 0: {l}',againQ:'Naipadala na. Ipadala ulit?',clearQ:'Burahin lahat ng data ng {d}?',clearQ2:'Hindi pa naipadala. Burahin pa rin?',dateQ:'Hindi pa naipadala ang {d}. Burahin at palitan ang araw?',sentAt:'Naipadala {t}',testOk:'Konektado',switched:'Lumipat ang screen habang nagbabasa. Tingnan ang bilang sa talaan',testNg:'Hindi konektado: {e}'},
  en:{title:'Purchase Kanban by Delivery',setting:'⚙ Settings',step1:'Check the work date and press the delivery (bin) button',step2:'Scan the kanban QR with the Tera reader (green=OK, red=NG)',step3:'When a delivery is done, press "Done → Save & Email" (sends the table so far)',today:'Today',sendBin:'Bin {b} done → Save & Email',dupEda:'Duplicate branch no.! {p} branch {e} already read in Bin {b}',stSent:'Sent',stUnsent:'Not sent',cBin:'Bin',cNote:'Sends the table of all bins so far',week:'SMTWTFS',workDate:'Work date',scanHere:'Scan QR here',waiting:'Select a delivery and scan',binCount:'This delivery',dayCount:'All deliveries',undo:'↶ Undo 1',send:'All done → Save & Email',download:'Save Excel on this tablet',clear:'Clear data (new day)',ngLog:'Error log (double scan / unreadable)',setBins:'Number of deliveries (1-20)',setTo:'Recipients (comma separated)',setGas:'GAS URL (…/exec)',setKey:'Passphrase (same as GAS)',setNote:'Saved on this tablet only.',test:'Test GAS',save:'Save',confirmTitle:'Confirm save & email',cancel:'Cancel',go:'Send',
    bin:'Bin',part:'Part No.',total:'Total',sum:'Total',ok:'OK',noBin:'Select a delivery first',dup:'Double scan! Already read in Bin {b}',bad:'Part number not readable',undone:'Undone',undoNone:'Nothing to undo',undoQ:'Undo the last one in Bin {b} ({p})?',
    sending:'Sending… please wait',sentOk:'Sent ({t})',sentNg:'Failed: {e} → check Wi-Fi and retry',sentNgGas:'Failed: {e} → check the email address / password in settings (not a Wi-Fi problem)',noGas:'Enter the GAS URL in settings',noData:'No data',
-   cDate:'Date',cParts:'Parts',cSheets:'Kanban',cTo:'To',cGasTo:'GAS default',zeroBins:'Deliveries with 0: {l}',againQ:'Already sent. Send again?',clearQ:'Delete all data for {d}?',clearQ2:'Not sent yet. Really delete?',dateQ:'Data for {d} is not sent. Delete and change day?',sentAt:'Sent {t}',testOk:'Connected',testNg:'Not connected: {e}'}
+   cDate:'Date',cParts:'Parts',cSheets:'Kanban',cTo:'To',cGasTo:'GAS default',zeroBins:'Deliveries with 0: {l}',againQ:'Already sent. Send again?',clearQ:'Delete all data for {d}?',clearQ2:'Not sent yet. Really delete?',dateQ:'Data for {d} is not sent. Delete and change day?',sentAt:'Sent {t}',testOk:'Connected',switched:'The screen switched while scanning. Check the counts in the table',testNg:'Not connected: {e}'}
 };
 let lang = localStorage.getItem('kkb_lang') || 'ja';
 const t = (k, v={}) => (T[lang][k] ?? T.ja[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
@@ -292,7 +292,7 @@ function render(){
   // 読めなかったQRは全文を出す（目に見えない区切り文字は ␝ などで見せる。写真で原因を調べられるように）
   const vis = q => String(q).replace(/[\u0000-\u001F\u007F]/g, c => String.fromCharCode(c.charCodeAt(0)===127 ? 0x2421 : 0x2400 + c.charCodeAt(0)));
   $('ngLog').innerHTML = data.ng.slice().reverse().map(n=>`${n.t}　${n.b?n.b+t('bin'):'—'}　${esc(n.msg)}　` +
-    (n.q ? `<span class="qraw">QR（${n.q.length}文字）：${esc(vis(n.q))}${n.k?'<br>止めたキー：'+esc(n.k):''}</span>` : esc(n.p||''))).join('<br>');
+    (n.q ? `<span class="qraw">QR（${n.q.length}文字）：${esc(vis(n.q))}${n.k?'<br>キー：'+esc(n.k):''}</span>` : esc(n.p||''))).join('<br>');
 }
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function setAndon(cls, msg){ const a=$('andon'); a.className=cls; a.textContent=msg; if(cls==='ng'){ void a.offsetWidth; } }
@@ -360,8 +360,32 @@ window.addEventListener('keydown', e => {
   e.preventDefault();
   if (keysBlocked.length < 40) keysBlocked.push((e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.metaKey?'Meta+':'')+(e.shiftKey?'Shift+':'')+(e.key||e.code));
 }, true);
-// ほかのタブ・アプリから戻ったら、すぐ読み取り欄へ
-document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(focusScan, 0); });
+/* 2026-12-16e：画面が切り替わった原因を調べる。届いたキーを直近60個だけ覚えておき、
+   読み取り中に画面が隠れたら（ほかのタブへ切り替わったら）、直前のキーを「異常の記録」に残す。 */
+const keyLog = [];
+window.addEventListener('keydown', e => {
+  keyLog.push({k:e.key, c:e.code, ctrl:e.ctrlKey, alt:e.altKey, meta:e.metaKey, sh:e.shiftKey, t:Date.now()});
+  if (keyLog.length > 60) keyLog.shift();
+}, true);
+function keyText(list){            // 「…K4S[Ctrl+Tab]」のように、ふつうの文字はそのまま、特別なキーは [ ] で見せる
+  return list.map(x => (x.k && x.k.length===1 && !x.ctrl && !x.alt && !x.meta) ? x.k :
+    (['Shift','Control','Alt','Meta'].includes(x.k) ? '' :
+     '['+(x.ctrl?'Ctrl+':'')+(x.alt?'Alt+':'')+(x.meta?'Meta+':'')+(x.sh&&x.k&&x.k.length>1?'Shift+':'')+(x.k||'?')+(x.c&&x.c!==x.k&&x.k&&x.k.length>1?'('+x.c+')':'')+']')).join('');
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden){
+    const last = keyLog.filter(x => Date.now() - x.t < 3000);    // 3秒以内に届いたキー＝読み取り中に切り替わった
+    if (last.length) localStorage.setItem('kkb_switch', JSON.stringify({t:now(), b:data.cur||0, keys:keyText(last.slice(-25)), box:$('scanBox').value.slice(-40)}));
+  } else {
+    const sw = JSON.parse(localStorage.getItem('kkb_switch')||'null');
+    if (sw){
+      localStorage.removeItem('kkb_switch');
+      data.ng.push({t:sw.t, b:sw.b, msg:t('switched'), p:'', q:sw.box, k:sw.keys}); saveData(); render();
+      setAndon('ng', t('switched'));
+    }
+    setTimeout(focusScan, 0);       // ほかのタブ・アプリから戻ったら、すぐ読み取り欄へ
+  }
+});
 window.addEventListener('focus', () => setTimeout(focusScan, 0));
 $('scanBox').addEventListener('input', e => {
   clearTimeout(timer);
@@ -522,7 +546,7 @@ function makeExcel(){
   let r2 = data.scans.length + 1;
   if (data.ng.length){
     r2 += 2; x2 += `<row r="${r2}">${str(r2,1,'異常の記録（数に入れていないもの）',6)}</row>`;
-    data.ng.forEach(n => { r2++; x2 += `<row r="${r2}">${str(r2,2,n.t,4)}${num(r2,3,n.b,4)}${str(r2,4,n.p||'',3)}${str(r2,7,n.msg+(n.q?'　QR：'+n.q:'')+(n.k?'　止めたキー：'+n.k:''),8)}</row>`; });
+    data.ng.forEach(n => { r2++; x2 += `<row r="${r2}">${str(r2,2,n.t,4)}${num(r2,3,n.b,4)}${str(r2,4,n.p||'',3)}${str(r2,7,n.msg+(n.q?'　QR：'+n.q:'')+(n.k?'　キー：'+n.k:''),8)}</row>`; });
   }
   const sheet2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
