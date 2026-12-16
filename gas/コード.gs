@@ -1,10 +1,11 @@
 /**
- * 購入かんばん 便別集計 — 受け取り用 GAS（ver 2026-12-16i）
+ * 購入かんばん 便別集計 — 受け取り用 GAS（ver 2026-12-17b）
  *
  * できること
  *   ① タブレットから届いた Excel を Googleドライブに保存して、Gmail で送る（前の版と同じ）
  *   ② 日ごとのデータ（振出し・入荷確認）をドライブに保存する（action: 'save'）
  *   ③ 日ごとのデータを返す（action: 'get'）… 事務所のPC（閲覧専用）・別のタブレット用
+ *      2026-12-17b：複数のタブレットの分を足し合わせて保存する（上書きしない）。版（ver）が同じなら中身を返さない（5秒ごとの確認を軽くする）
  *   ④ カレンダー用に、日ごとの枚数などの一覧と休日を返す（action: 'list'）
  *   ⑤ 休日を保存する（action: 'hol'）… タブレットの⚙設定のカレンダーで押した日
  *   ⑥ 入荷確認の予実を、スプレッドシート「入荷予実」に1行ずつためる（②のときに一緒に書く）
@@ -25,7 +26,7 @@ const SETTING = {
   HOLIDAYS: '2026-12-26〜2027-01-05',      // 休日の初めの値（タブレットの⚙設定で押して変えると、そちらが使われる）
   SHEET_NAME: '入荷予実',                  // 予実をためるスプレッドシートの名前
 };
-const VER = '2026-12-16i';
+const VER = '2026-12-17b';
 
 function doGet(e) {
   // 接続テスト用
@@ -37,7 +38,7 @@ function doPost(e) {
     const p = JSON.parse(e.postData.contents);
     if (p.key !== SETTING.KEY) return json_({ ok: false, error: '合言葉がちがいます' });
     if (p.action === 'save') return json_(saveDay_(p));
-    if (p.action === 'get')  return json_(getDay_(p.date));
+    if (p.action === 'get')  return json_(getDay_(p.date, p.since));
     if (p.action === 'list') return json_(listDays_());
     if (p.action === 'hol') {
       PropertiesService.getScriptProperties().setProperty('hol', String(p.hol || '').slice(0, 8000));
@@ -93,18 +94,25 @@ function saveDay_(p) {
     if (p.del) {
       while (files.hasNext()) files.next().setTrashed(true);
       props.deleteProperty('d:' + date);
+      CacheService.getScriptCache().put('v:' + date, 'none', 21600);
       if (props.getProperty('h:' + date)) { writeArrSheet_(date, []); props.deleteProperty('h:' + date); }
       return { ok: true, del: true };
     }
-    const day = p.day;
-    day.savedAt = new Date().toISOString();
-    const text = JSON.stringify(day);
+    // 2026-12-17b：今ドライブにある分と、届いた分を足し合わせる（2台で読んでも消えない）
+    let old = null, file = null;
     if (files.hasNext()) {
-      files.next().setContent(text);
+      file = files.next();
       while (files.hasNext()) files.next().setTrashed(true);   // 同じ名前が2つあれば1つにする
-    } else {
-      folder.createFile(name, text, MimeType.PLAIN_TEXT);
+      try { old = JSON.parse(file.getBlob().getDataAsString('UTF-8')); } catch (e) { old = null; }
     }
+    const day = mergeDay(old || {}, p.day);
+    delete day.cur;                                     // 選んでいる便は端末ごと
+    day.savedAt = new Date().toISOString();
+    day.ver = String(Date.now());
+    day.sum = sumOf_(day);
+    const text = JSON.stringify(day);
+    if (file) file.setContent(text); else folder.createFile(name, text, MimeType.PLAIN_TEXT);
+    CacheService.getScriptCache().put('v:' + date, day.ver, 21600);
     // カレンダー用の一覧（枚数・未送信・入荷の入力・差）。大きすぎるときは差を外す
     let sum = JSON.stringify(day.sum || {});
     if (sum.length > 8000) { const s = Object.assign({}, day.sum); delete s.df; sum = JSON.stringify(s); }
@@ -114,19 +122,83 @@ function saveDay_(p) {
       const h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(p.arrList), Utilities.Charset.UTF_8));
       if (props.getProperty('h:' + date) !== h) { writeArrSheet_(date, p.arrList); props.setProperty('h:' + date, h); }
     }
-    return { ok: true, at: day.savedAt };
+    return { ok: true, at: day.savedAt, ver: day.ver, day: day };
   } finally {
     lock.releaseLock();
   }
 }
 
 /* ---------- ③ 日ごとのデータを返す ---------- */
-function getDay_(date) {
+function getDay_(date, since) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return { ok: false, error: '日付がちがいます' };
+  const cache = CacheService.getScriptCache();
+  const v = cache.get('v:' + date);
+  if (since && v && since === v) return { ok: true, same: true, ver: v };   // 変わっていない（中身は送らない）
   const files = dataFolder_().getFilesByName(date + '.json');
-  if (!files.hasNext()) return { ok: true, day: null };
-  return { ok: true, day: JSON.parse(files.next().getBlob().getDataAsString('UTF-8')) };
+  if (!files.hasNext()) { cache.put('v:' + date, 'none', 21600); return { ok: true, day: null, ver: 'none' }; }
+  const day = JSON.parse(files.next().getBlob().getDataAsString('UTF-8'));
+  const ver = day.ver || day.savedAt || 'old';
+  cache.put('v:' + date, ver, 21600);
+  return { ok: true, day: day, ver: ver };
 }
+
+/* カレンダー用の一覧（タブレットの daySum と同じ中身）：n=枚数 u=未送信あり a=入荷の入力マス数 df=品番ごとの差 */
+function sumOf_(d) {
+  const o = { n: d.scans.length, u: 0 };
+  const cnt = {}; d.scans.forEach(function (s) { cnt[s.b] = (cnt[s.b] || 0) + 1; });
+  Object.keys(cnt).forEach(function (b) { if (!(d.sent[b] && d.sent[b].n === cnt[b])) o.u = 1; });
+  let a = 0; const act = (d.arr && d.arr.act) || {};
+  Object.keys(act).forEach(function (p) { a += Object.keys(act[p]).length; });
+  if (a) { o.a = a; if (d.arr.df && Object.keys(d.arr.df).length) o.df = d.arr.df; }
+  return o;
+}
+
+/* ---------- 複数タブレットのデータを足し合わせる（2026-12-17b）----------
+   タブレットとGASで同じ中身の関数。どちらが先に届いても、同じ結果になる。
+   ・scans / ng：id ごとに足し合わせる。del（取り消した id）に入っているものは消す
+   ・同じQR、または同じ「品番＋オーダー＋枝番」が2台で読まれたら、先に読んだ1枚だけ残し、あとの分は異常の記録へ
+   ・sent（便ごとの送信記録）：便ごとに新しい方
+   ・arr（入荷確認）：あとから入力した方（arrTs が大きい方） */
+function mergeDay(a, b) {
+  a = a || {}; b = b || {};
+  const sid = function (s) { return s.id || ('q:' + s.q); };
+  const nid = function (n) { return n.id || ('n:' + n.t + '|' + n.msg + '|' + (n.p || '')); };
+  const del = {};
+  (a.del || []).concat(b.del || []).forEach(function (x) { del[x] = 1; });
+  const sm = {};
+  (a.scans || []).concat(b.scans || []).forEach(function (s) { const k = sid(s); if (!del[k] && !sm[k]) sm[k] = s; });
+  const all = Object.keys(sm).map(function (k) { return sm[k]; });
+  all.sort(function (x, y) { return ((x.ts || 0) - (y.ts || 0)) || (sid(x) < sid(y) ? -1 : sid(x) > sid(y) ? 1 : 0); });
+  const seenQ = {}, seenE = {}, scans = [], dupNg = [];
+  all.forEach(function (s) {
+    const ek = s.e ? (s.p + '|' + s.o + '|' + s.e) : '';
+    const first = seenQ[s.q] || (ek && seenE[ek]);
+    if (first) {
+      dupNg.push({ id: 'dup:' + sid(s), t: s.t, b: s.b, p: s.p, q: s.q, by: s.by || '',
+        msg: '別のタブレットと二重読み（' + first.b + '便で先に読まれていました。数に入れていません）' });
+      return;
+    }
+    seenQ[s.q] = s; if (ek) seenE[ek] = s; scans.push(s);
+  });
+  const nm = {};
+  (a.ng || []).concat(b.ng || [], dupNg).forEach(function (n) { const k = nid(n); if (!del[k] && !nm[k]) nm[k] = n; });
+  const ng = Object.keys(nm).map(function (k) { return nm[k]; });
+  ng.sort(function (x, y) { return String(x.t) < String(y.t) ? -1 : String(x.t) > String(y.t) ? 1 : 0; });
+  const sent = {};
+  [a.sent || {}, b.sent || {}].forEach(function (S) {
+    Object.keys(S).forEach(function (k) { if (!sent[k] || (S[k].ts || 0) > (sent[k].ts || 0)) sent[k] = S[k]; });
+  });
+  const out = {};
+  Object.keys(b).forEach(function (k) { out[k] = b[k]; });
+  Object.keys(a).forEach(function (k) { out[k] = a[k]; });
+  out.date = a.date || b.date;
+  out.scans = scans; out.ng = ng; out.sent = sent; out.del = Object.keys(del);
+  const ta = a.arrTs || 0, tb = b.arrTs || 0;
+  if (tb > ta || (tb === ta && !a.arr && b.arr)) { out.arr = b.arr; out.arrTs = tb; } else { out.arr = a.arr; out.arrTs = ta; }
+  if (!out.arr) delete out.arr;
+  return out;
+}
+
 
 /* ---------- ④ カレンダー用の一覧 ---------- */
 function listDays_() {
