@@ -1,13 +1,16 @@
 /**
- * 購入かんばん 便別集計 — 受け取り用 GAS（ver 2026-12-16h）
+ * 購入かんばん 便別集計 — 受け取り用 GAS（ver 2026-12-16i）
  *
  * できること
  *   ① タブレットから届いた Excel を Googleドライブに保存して、Gmail で送る（前の版と同じ）
  *   ② 日ごとのデータ（振出し・入荷確認）をドライブに保存する（action: 'save'）
  *   ③ 日ごとのデータを返す（action: 'get'）… 事務所のPC（閲覧専用）・別のタブレット用
- *   ④ カレンダー用に、日ごとの枚数などの一覧を返す（action: 'list'）
+ *   ④ カレンダー用に、日ごとの枚数などの一覧と休日を返す（action: 'list'）
+ *   ⑤ 休日を保存する（action: 'hol'）… タブレットの⚙設定のカレンダーで押した日
+ *   ⑥ 入荷確認の予実を、スプレッドシート「入荷予実」に1行ずつためる（②のときに一緒に書く）
  *
  * データの置き場所：マイドライブ／購入かんばん便別集計／データ／2026-12-16.json（1日1ファイル）
+ *                   マイドライブ／購入かんばん便別集計／入荷予実（スプレッドシート）
  *
  * ▼ 最初にここだけ変える ▼
  *   ※公開リポジトリには本物の合言葉・アドレスを書かない。Apps Script に貼ってから書きかえる。
@@ -19,8 +22,10 @@ const SETTING = {
   FOLDER_NAME: '購入かんばん便別集計',     // マイドライブに自動で作るフォルダ名
   DATA_FOLDER: 'データ',                   // 上のフォルダの中に作る、日ごとのデータのフォルダ名
   EXTRA_TO: [],     // 社外でも送ってよいアドレス（試験用。終わったら [] に戻す）
+  HOLIDAYS: '2026-12-26〜2027-01-05',      // 休日の初めの値（タブレットの⚙設定で押して変えると、そちらが使われる）
+  SHEET_NAME: '入荷予実',                  // 予実をためるスプレッドシートの名前
 };
-const VER = '2026-12-16h';
+const VER = '2026-12-16i';
 
 function doGet(e) {
   // 接続テスト用
@@ -34,6 +39,10 @@ function doPost(e) {
     if (p.action === 'save') return json_(saveDay_(p));
     if (p.action === 'get')  return json_(getDay_(p.date));
     if (p.action === 'list') return json_(listDays_());
+    if (p.action === 'hol') {
+      PropertiesService.getScriptProperties().setProperty('hol', String(p.hol || '').slice(0, 8000));
+      return json_({ ok: true });
+    }
     return json_(sendMail_(p));                       // action なし＝Excel の保存・メール（前の版と同じ）
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -84,6 +93,7 @@ function saveDay_(p) {
     if (p.del) {
       while (files.hasNext()) files.next().setTrashed(true);
       props.deleteProperty('d:' + date);
+      if (props.getProperty('h:' + date)) { writeArrSheet_(date, []); props.deleteProperty('h:' + date); }
       return { ok: true, del: true };
     }
     const day = p.day;
@@ -99,6 +109,11 @@ function saveDay_(p) {
     let sum = JSON.stringify(day.sum || {});
     if (sum.length > 8000) { const s = Object.assign({}, day.sum); delete s.df; sum = JSON.stringify(s); }
     props.setProperty('d:' + date, sum);
+    // 入荷確認の予実をスプレッドシートへ（中身が変わったときだけ書きかえる）
+    if (Array.isArray(p.arrList)) {
+      const h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(p.arrList), Utilities.Charset.UTF_8));
+      if (props.getProperty('h:' + date) !== h) { writeArrSheet_(date, p.arrList); props.setProperty('h:' + date, h); }
+    }
     return { ok: true, at: day.savedAt };
   } finally {
     lock.releaseLock();
@@ -120,7 +135,43 @@ function listDays_() {
   Object.keys(all).forEach(k => {
     if (k.indexOf('d:') === 0) { try { idx[k.slice(2)] = JSON.parse(all[k]); } catch (e) {} }
   });
-  return { ok: true, idx: idx };
+  const hol = PropertiesService.getScriptProperties().getProperty('hol');
+  return { ok: true, idx: idx, hol: hol === null ? SETTING.HOLIDAYS : hol };
+}
+
+/* ---------- ⑥ 入荷予実のスプレッドシート ----------
+   1行＝入荷日×便×品番。その日の行を消して、新しい行を書き直す（入力を直しても行がふえない）。
+   列：入荷日・振出し日・便・品番・予定・実績・差・理由・予定外・更新 */
+const ARR_HEAD = ['入荷日', '振出し日', '便', '品番', '予定', '実績', '差（実績−予定）', '理由', '予定外', '更新'];
+function writeArrSheet_(date, list) {
+  const sh = arrSheet_();
+  const last = sh.getLastRow();
+  let keep = [];
+  if (last > 1) keep = sh.getRange(2, 1, last - 1, ARR_HEAD.length).getValues().filter(r => String(r[0]) !== date);
+  const now = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd HH:mm');
+  const add = list.map(r => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8] ? '予定外' : '', now]);
+  const all = keep.concat(add).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || (a[2] - b[2]) || String(a[3]).localeCompare(String(b[3])));
+  if (last > 1) sh.getRange(2, 1, last - 1, ARR_HEAD.length).clearContent().setBackground(null);
+  if (all.length) {
+    sh.getRange(2, 1, all.length, ARR_HEAD.length).setValues(all);
+    // 予定外は黄色、足りない（差がマイナス）は赤
+    const bg = all.map(r => { const c = r[8] ? '#fff2cc' : (typeof r[6] === 'number' && r[6] < 0 ? '#fde8e8' : null); return ARR_HEAD.map(() => c); });
+    sh.getRange(2, 1, all.length, ARR_HEAD.length).setBackgrounds(bg);
+  }
+}
+function arrSheet_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('arrSheetId');
+  if (id) { try { const f = DriveApp.getFileById(id); if (!f.isTrashed()) return SpreadsheetApp.openById(id).getSheets()[0]; } catch (e) {} }
+  const ss = SpreadsheetApp.create(SETTING.SHEET_NAME);
+  DriveApp.getFileById(ss.getId()).moveTo(folder_());
+  const sh = ss.getSheets()[0];
+  sh.setName('予実');
+  sh.getRange(1, 1, 1, ARR_HEAD.length).setValues([ARR_HEAD]).setFontWeight('bold').setBackground('#d9e1f2');
+  sh.getRange('A:B').setNumberFormat('@');           // 日付は文字のまま（2026-12-17）
+  sh.setFrozenRows(1);
+  props.setProperty('arrSheetId', ss.getId());
+  return sh;
 }
 
 /* ---------- フォルダ ---------- */
@@ -147,5 +198,6 @@ function json_(o) {
 function testAuth() {
   folder_();
   dataFolder_();
+  arrSheet_();
   GmailApp.getAliases();
 }

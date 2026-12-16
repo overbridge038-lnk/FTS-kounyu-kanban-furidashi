@@ -106,6 +106,11 @@
   .cal button i{display:block;font-size:12px;font-style:normal;border-radius:6px;margin-top:2px;background:#dfe8ff;color:#1f3a7a}
   .cal button i.df{background:#fde8e8;color:var(--ng)}
   .cal button.sel i{color:#1f3a7a}
+  .hcal button{min-height:46px;font-size:18px}
+  .hcal button.we{background:#eef1f6;color:#999}
+  .hcal button.hol{background:var(--ng);color:#fff;border-color:var(--ng)}
+  #arrTable tr.extra td{background:#fff2cc}
+  #arrTable tr.extra td.pn small{display:block;font-size:13px;color:#7a5b00}
   /* 入荷確認（2026-12-16h） */
   #arrCard{border-top:8px solid #1f5fd0}
   #arrCard h2{margin:0 0 6px;font-size:26px}
@@ -131,7 +136,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-16h</span>
+  <span class="ver">ver 2026-12-16i</span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -217,8 +222,12 @@
   <label data-t="setKey">合言葉（GASと同じもの）</label>
   <input type="text" id="sKey">
   <label class="ck"><input type="checkbox" id="sView"><span data-t="setView">閲覧専用（事務所のPC）：読み取り・入力はできず、ドライブのデータを見るだけ</span></label>
-  <label data-t="setHol">休日（土日のほかに休む日。例 2026-12-29〜2027-01-04, 2027-05-03）</label>
-  <textarea id="sHol"></textarea>
+  <div class="noView">
+    <label data-t="setHol">休日（土日のほかに休む日）：押すと赤＝休み。もう一度押すと戻る</label>
+    <div class="calHead"><button id="hPrev">◀</button><b id="hTitle"></b><button id="hNext">▶</button></div>
+    <div class="cal hcal" id="hGrid"></div>
+    <p class="note" id="hList"></p>
+  </div>
   <p class="note" data-t="setNote">この設定はこの端末にだけ保存されます。</p>
   <button class="btn sub" id="btnTest" data-t="test">GAS接続テスト</button>
   <button class="btn main" id="btnSaveSet" data-t="save">保存</button>
@@ -243,7 +252,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-16h
+   購入かんばん 便別集計  ver 2026-12-16i
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -251,7 +260,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-16h';
+const VER = '2026-12-16i';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -299,7 +308,7 @@ const T = {
 const T2 = {
  ja:{reload:'最新にする',viewMsg:'閲覧専用（事務所）　ドライブのデータを表示中　{t}',viewLoading:'ドライブから読み込み中…',viewNone:'この日のデータはドライブにありません',viewErr:'読み込めませんでした：{e}',viewNoGas:'⚙設定でGASのURLと合言葉を入れてください',
    cloudOk:'☁ ドライブ保存済み',cloudWait:'☁ ドライブへ保存中…',cloudPend:'☁ 保存待ち {n}日',cloudNg:'☁ ドライブに保存できません（自動で再送）',
-   setView:'閲覧専用（事務所のPC）：読み取り・入力はできず、ドライブのデータを見るだけ',setHol:'休日（土日のほかに休む日。例 2026-12-29〜2027-01-04, 2027-05-03）',
+   setView:'閲覧専用（事務所のPC）：読み取り・入力はできず、ドライブのデータを見るだけ',setHol:'休日（土日のほかに休む日）：押すと赤＝休み。もう一度押すと戻る',holList:'休日：{l}',holNone:'休日の登録はありません（土日は休み）',arrExtra:'予定外',
    calNote:'緑＝送信済み・黄＝未送信（数字は枚数）。「入」＝入荷確認を入力した日（赤は予定と差あり）。',
    arrTitle:'入荷確認（振出し → 入荷）',arrInfo:'入荷日 {d} ← 振出し日 {f}（前の稼働日の同じ便）',arrLoading:'振出しのデータを読み込み中…',arrNoPlan:'振出し日 {f} のデータが見つかりません（予定0として表示）',arrErr:'振出しのデータを読み込めませんでした：{e}',
    arrLock:'今日ではない日は見るだけです。入力するときは上の「この日に読む」を押してください',arrFill:'＝予定',arrPlan:'予定',arrAct:'実績',arrDiff:'差',arrCum:'今月の差の累計',arrWhy:'理由',arrLeft:'未入力 {n}マス',arrAllDone:'全部入力済み',
@@ -312,7 +321,7 @@ const T2 = {
    arrTitle:'Pagdating (order → dating)',arrInfo:'Petsa ng dating {d} ← petsa ng order {f}',arrLoading:'Naglo-load ng order…',arrLock:'Hindi ngayon: tingnan lang. Pindutin ang "Basahin sa araw na ito"',arrFill:'=Plano',arrPlan:'Plano',arrAct:'Aktwal',arrDiff:'Diperensya',arrCum:'Kabuuang diperensya (buwan)',arrWhy:'Dahilan',arrLeft:'Wala pang laman {n}',arrAllDone:'Kumpleto',arrAddBtn:'+ Idagdag ang part',arrAddPh:'Part na wala sa plano',
    arrNote:'Maliit na numero = plano. Ilagay ang dumating na kanban. Berde=tama, pula=kulang, dilaw=sobra.',arrFillQ:'Punan ang Bin {b} ayon sa plano?',why:['','Huli','Hati','Maaga','Maling part','Iba pa']},
  en:{reload:'Reload',viewMsg:'View only (office) — data from Drive {t}',viewLoading:'Loading from Drive…',viewNone:'No data in Drive for this day',viewErr:'Could not load: {e}',viewNoGas:'Enter the GAS URL and passphrase in settings',cloudOk:'☁ Saved to Drive',cloudWait:'☁ Saving…',cloudPend:'☁ Waiting {n} day(s)',cloudNg:'☁ Cannot save to Drive (retrying)',
-   setView:'View only (office PC): no scanning or input, just view Drive data',setHol:'Holidays besides weekends (e.g. 2026-12-29~2027-01-04, 2027-05-03)',calNote:'Green=sent, yellow=not sent (number=kanban). "In"=arrivals entered (red=difference).',
+   setView:'View only (office PC): no scanning or input, just view Drive data',setHol:'Holidays besides weekends: tap = holiday (red), tap again to undo',holList:'Holidays: {l}',holNone:'No holidays (weekends are off)',arrExtra:'Not planned',calNote:'Green=sent, yellow=not sent (number=kanban). "In"=arrivals entered (red=difference).',
    arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',arrAddBad:'Invalid part number',
    arrNote:'Small number = plan (ordered on the previous work day). Enter the kanban that arrived. Green=OK, red=short, yellow=over. "=Plan" fills the empty cells of that bin.',arrFillQ:'Fill empty cells of Bin {b} with the plan?',why:['','Late','Partial','Early','Wrong part','Other'],arrNone:'No arrivals planned for this day'}
 };
@@ -329,7 +338,7 @@ function applyLang(){
 /* ---------- データ ---------- */
 const $ = id => document.getElementById(id);
 const today = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
-let set = Object.assign({bins:10, to:'', gas:'', key:'', view:false, hol:''}, JSON.parse(localStorage.getItem(KEY_SET)||'{}'));
+let set = Object.assign({bins:10, to:'', gas:'', key:'', view:false, hol:'2026-12-26〜2027-01-05'}, JSON.parse(localStorage.getItem(KEY_SET)||'{}'));
 let data = JSON.parse(localStorage.getItem(KEY_DATA)||'null') || newDay(today());
 // 2026-12-15d：前の版は枝番・オーダーを決まった位置で読んでいて、ずれていた。残っているデータもQR全文から読み直す（fixDay）
 function newDay(d){ return {date:d, cur:0, scans:[], ng:[], sent:{}}; }
@@ -401,6 +410,7 @@ async function gasCall(obj){
 async function syncNow(){
   clearTimeout(syncT);
   if (set.view || !set.gas || syncing) return;
+  if (set.holPend){ try{ await gasCall({action:'hol', hol:set.hol}); set.holPend = 0; saveSet(); }catch(e){ cloudErr = e.message; syncT = setTimeout(syncNow, 30000); drawCloud(); return; } }
   const dates = Object.keys(pend);
   if (!dates.length){ cloudErr=''; drawCloud(); return; }
   syncing = true; drawCloud();
@@ -409,7 +419,8 @@ async function syncNow(){
       const seq = pend[d];
       const day = d === data.date ? data : await dbGet(d);
       if (day && hasContent(day)){
-        await gasCall({action:'save', day:Object.assign({}, day, {sum:daySum(day)})});
+        const al = arrListOf(day);
+        await gasCall(Object.assign({action:'save', day:Object.assign({}, day, {sum:daySum(day)})}, al ? {arrList:al} : {}));
         cloudIdx[d] = daySum(day);
       } else { await gasCall({action:'save', del:true, date:d}); delete cloudIdx[d]; }
       if (pend[d] === seq){ delete pend[d]; localStorage.setItem(KEY_PEND, JSON.stringify(pend)); }   // 送っている間に変わったら、もう一度送る
@@ -431,7 +442,9 @@ function drawCloud(){
 window.addEventListener('online', () => syncNow());
 async function loadCloudIdx(){
   if (!set.gas) return;
-  try{ const j = await gasCall({action:'list'}); cloudIdx = j.idx || {}; }catch(e){}
+  try{ const j = await gasCall({action:'list'}); cloudIdx = j.idx || {};
+    if (typeof j.hol === 'string' && !set.holPend && j.hol !== set.hol){ set.hol = j.hol; saveSet(); }   // 休日はドライブのものを使う（タブレットと事務所で同じ）
+  }catch(e){}
 }
 const isToday = () => data.date === today();
 const dLabel = d => { if (lang!=='ja') return d; const x=new Date(d+'T00:00:00'); return `${x.getMonth()+1}月${x.getDate()}日`; };
@@ -665,6 +678,11 @@ function holSet(){                                     // 設定の休日（2026
   }
   return out;
 }
+function holStr(st){                                  // 休日の集まり → 「2026-12-28〜2027-01-05, 2027-05-03」（続いた日はまとめる）
+  const a = [...st].sort(), out = [];
+  for (let i=0;i<a.length;i++){ let j=i; while (j+1<a.length && a[j+1]===addDay(a[j],1)) j++; out.push(i===j ? a[i] : a[i]+'〜'+a[j]); i=j; }
+  return out.join(', ');
+}
 function prevWork(ds){
   const hol = holSet(); let d = ds;
   for (let i=0;i<60;i++){ d = addDay(d, -1); const w = new Date(d+'T00:00:00').getDay(); if (w!==0 && w!==6 && !hol.has(d)) return d; }
@@ -673,8 +691,12 @@ function prevWork(ds){
 function pileOf(scans){ const m = new Map(); for (const s of scans||[]){ if (!m.has(s.p)) m.set(s.p, []); const a = m.get(s.p); a[s.b] = (a[s.b]||0) + 1; } return m; }
 let plan = {date:'', from:'', rows:new Map(), loading:false, err:'', found:false};
 let planTok = 0;
+const planObj = rows => { const o = {}; for (const [p,a] of rows){ o[p] = {}; a.forEach((n,b) => { if (n) o[p][b] = n; }); } return o; };
+const planRows = o => { const m = new Map(); for (const p in o||{}){ const a = []; for (const b in o[p]) a[+b] = o[p][b]; m.set(p, a); } return m; };
 async function loadPlan(){
   const forDate = data.date, from = (data.arr && data.arr.from) || prevWork(forDate), tok = ++planTok;
+  // 事務所：入荷を入力した日は、そのとき保存した予定をそのまま使う（休日の設定のちがいで予定がずれない）
+  if (set.view && data.arr && data.arr.plan){ plan = {date:forDate, from, rows:planRows(data.arr.plan), loading:false, err:'', found:true}; renderArr(); return; }
   plan = {date:forDate, from, rows:new Map(), loading:true, err:'', found:false}; renderArr();
   let day = null, err = '';
   try{
@@ -683,7 +705,25 @@ async function loadPlan(){
   }catch(e){ err = e.message || 'NG'; }
   if (tok !== planTok) return;
   plan = {date:forDate, from, rows:pileOf(day && day.scans), loading:false, err, found:!!day};
+  // 入力済みの日は、予定の控え（data.arr.plan）を今の振出しにそろえる（振出しの取り消しなどで変わったとき）
+  if (!set.view && !err && data.arr && arrCells(data)){
+    const po = planObj(plan.rows);
+    if (JSON.stringify(po) !== JSON.stringify(data.arr.plan||{})){ data.arr.plan = po; data.arr.df = arrDf(); saveData(); }
+  }
   renderArr();
+}
+// スプレッドシート用：1行＝[入荷日, 振出し日, 便, 品番, 予定, 実績, 差, 理由, 予定外]
+function arrListOf(d){
+  if (!d.arr || !d.arr.plan) return null;
+  const pl = d.arr.plan, act = d.arr.act || {}, why = d.arr.why || {}, out = [];
+  for (const p of [...new Set([...Object.keys(pl), ...Object.keys(act)])].sort()){
+    const bins = new Set([...Object.keys(pl[p]||{}), ...Object.keys(act[p]||{})].map(Number));
+    for (const b of [...bins].sort((x,y)=>x-y)){
+      const pv = (pl[p]||{})[b] || 0, av = (act[p]||{})[b];
+      out.push([d.date, d.arr.from||'', b, p, pv, av === undefined ? '' : av, av === undefined ? '' : av - pv, T.ja.why[why[p]||0] || '', pl[p] ? 0 : 1]);
+    }
+  }
+  return out;
 }
 const arrEdit = () => !set.view && canScan() && !plan.loading;
 const whyList = () => T[lang].why || T.ja.why;
@@ -722,7 +762,8 @@ function renderArr(){
   for (const p of rows){
     const pr = plan.rows.get(p) || [], ac = act[p] || {};
     let sP=0, sA=0, sD=0, any=false;
-    h += `<tr><td class="pn">${esc(p)}</td>`;
+    const extra = !plan.loading && !plan.rows.has(p);       // 予定にない品番が入荷した＝黄色で目立たせる
+    h += `<tr class="${extra ? 'extra' : ''}"><td class="pn">${esc(p)}${extra ? `<small>⚠ ${t('arrExtra')}</small>` : ''}</td>`;
     for (let b=1;b<=nb;b++){
       const pv = pr[b]||0, av = ac[b];
       sP += pv; cP[b] += pv;
@@ -754,7 +795,7 @@ function renderArr(){
   if (keep){ const el = $('arrTable').querySelector(`input[data-ap="${CSS.escape(keep.split('|')[0])}"][data-ab="${keep.split('|')[1]}"]`); if (el){ el.focus({preventScroll:true}); el.select(); } }
 }
 function arrObj(){ if (!data.arr) data.arr = {}; const a = data.arr; a.from = a.from || plan.from; a.act = a.act || {}; a.why = a.why || {}; return a; }
-function arrCommit(){ const a = arrObj(); a.df = arrDf(); a.at = new Date().toLocaleString('ja-JP'); saveData(); }
+function arrCommit(){ const a = arrObj(); a.plan = planObj(plan.rows); a.df = arrDf(); a.at = new Date().toLocaleString('ja-JP'); saveData(); }
 function arrSet(inp){                                   // 入力欄の値を data に入れる（変わっていなければ何もしない）
   if (!arrEdit()) return false;
   const p = inp.dataset.ap, b = inp.dataset.ab, v = inp.value.trim(), a = arrObj();
@@ -850,17 +891,37 @@ $('calGrid').onclick = e => { const b = e.target.closest('button[data-d]'); if (
 
 /* ---------- 設定 ---------- */
 $('btnSetting').onclick = () => {
-  $('sBins').value=set.bins; $('sTo').value=set.to; $('sGas').value=set.gas; $('sKey').value=set.key; $('sView').checked=!!set.view; $('sHol').value=set.hol||''; $('testState').textContent='';
+  $('sBins').value=set.bins; $('sTo').value=set.to; $('sGas').value=set.gas; $('sKey').value=set.key; $('sView').checked=!!set.view; holEdit = holSet(); holYM = null; drawHol(); $('testState').textContent='';
   $('mSetting').classList.add('show');
 };
 $('btnSaveSet').onclick = () => {
   set.bins = Math.min(20, Math.max(1, parseInt($('sBins').value)||10));
   set.to = $('sTo').value.trim(); set.gas = $('sGas').value.trim(); set.key = $('sKey').value.trim();
-  const wasView = set.view; set.view = $('sView').checked; set.hol = $('sHol').value.trim();
+  const wasView = set.view; set.view = $('sView').checked;
+  const nh = holStr(holEdit); if (!set.view && nh !== holStr(holSet())){ set.hol = nh; set.holPend = 1; }
   saveSet(); $('mSetting').classList.remove('show');
   if (wasView !== set.view){ location.reload(); return; }     // 閲覧専用を切り替えたら開き直す
   render(); loadPlan(); syncNow(); focusScan();
 };
+/* 休日のカレンダー（2026-12-16i）：押すと休み（赤）。保存を押すとドライブにも入れる */
+let holEdit = new Set(), holYM = null;
+function drawHol(){
+  if (!holYM){ const d = new Date(); holYM = [d.getFullYear(), d.getMonth()]; }
+  const [y,m] = holYM, first = new Date(y, m, 1), days = new Date(y, m+1, 0).getDate(), wk = t('week');
+  $('hTitle').textContent = lang==='ja' ? `${y}年${m+1}月` : `${y}-${String(m+1).padStart(2,'0')}`;
+  let h = ''; for (let i=0;i<7;i++) h += `<div class="wd ${i===0?'sun':i===6?'sat':''}">${wk[i]}</div>`;
+  for (let i=0;i<first.getDay();i++) h += '<div></div>';
+  for (let d=1; d<=days; d++){
+    const ds = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, w = new Date(ds+'T00:00:00').getDay();
+    h += `<button type="button" class="${w===0||w===6 ? 'we' : holEdit.has(ds) ? 'hol' : ''}" data-h="${ds}">${d}</button>`;
+  }
+  $('hGrid').innerHTML = h;
+  const l = holStr(holEdit); $('hList').textContent = l ? t('holList',{l}) : t('holNone');
+}
+$('hPrev').onclick = () => { holYM = holYM[1] ? [holYM[0], holYM[1]-1] : [holYM[0]-1, 11]; drawHol(); };
+$('hNext').onclick = () => { holYM = holYM[1]<11 ? [holYM[0], holYM[1]+1] : [holYM[0]+1, 0]; drawHol(); };
+$('hGrid').onclick = e => { const b = e.target.closest('button[data-h]'); if (!b || b.classList.contains('we')) return;
+  const d = b.dataset.h; holEdit.has(d) ? holEdit.delete(d) : holEdit.add(d); drawHol(); };
 $('btnTest').onclick = async () => {
   const url = $('sGas').value.trim(); $('testState').textContent='…';
   try{ const r = await fetch(url+'?ping=1'); const j = await r.json(); $('testState').textContent = j.ok ? t('testOk') : t('testNg',{e:j.error||''}); }
@@ -985,18 +1046,18 @@ function makeExcel(){
 </worksheet>`;
   /* 3枚目：入荷確認（2026-12-16h）。1行＝品番×便。予定か実績があるものだけ */
   const aRows = arrRows(), act = (data.arr && data.arr.act) || {}, why = (data.arr && data.arr.why) || {};
-  let x3 = `<row r="1">${['入荷日','振出し日','品番','便','予定','実績','差（実績−予定）','理由'].map((h,i)=>str(1,i+1,h,2)).join('')}</row>`, r3 = 1;
+  let x3 = `<row r="1">${['入荷日','振出し日','品番','便','予定','実績','差（実績−予定）','理由','予定外'].map((h,i)=>str(1,i+1,h,2)).join('')}</row>`, r3 = 1;
   for (const p of aRows){ const pr = plan.rows.get(p) || [], ac = act[p] || {};
     const nbA = Math.max(maxBin(), pr.length-1);
     for (let b=1;b<=nbA;b++){ const pv = pr[b]||0, av = ac[b]; if (!pv && av === undefined) continue;
       r3++; x3 += `<row r="${r3}">${str(r3,1,data.date,4)}${str(r3,2,plan.from||'',4)}${str(r3,3,p,3)}<c r="D${r3}" s="4"><v>${b}</v></c><c r="E${r3}" s="4"><v>${pv}</v></c>` +
         (av === undefined ? `${str(r3,6,'未入力',4)}<c r="G${r3}" s="4"/>` : `<c r="F${r3}" s="4"><v>${av}</v></c><c r="G${r3}" s="4"><v>${av-pv}</v></c>`) +
-        `${str(r3,8,whyList()[why[p]||0]||'',3)}</row>`; } }
+        `${str(r3,8,whyList()[why[p]||0]||'',3)}${str(r3,9,plan.rows.has(p)?'':'予定外',3)}</row>`; } }
   const sheet3 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-<cols><col min="1" max="2" width="12" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="4" max="6" width="7" customWidth="1"/><col min="7" max="7" width="16" customWidth="1"/><col min="8" max="8" width="10" customWidth="1"/></cols>
-<sheetData>${x3}</sheetData>${r3>1 ? `<autoFilter ref="A1:H${r3}"/>` : ''}
+<cols><col min="1" max="2" width="12" customWidth="1"/><col min="3" max="3" width="18" customWidth="1"/><col min="4" max="6" width="7" customWidth="1"/><col min="7" max="7" width="16" customWidth="1"/><col min="8" max="9" width="10" customWidth="1"/></cols>
+<sheetData>${x3}</sheetData>${r3>1 ? `<autoFilter ref="A1:I${r3}"/>` : ''}
 <pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
 </worksheet>`;
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -1024,7 +1085,7 @@ function makeExcel(){
     '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="便別集計" sheetId="1" r:id="rId1"/><sheet name="読取データ" sheetId="2" r:id="rId3"/><sheet name="入荷確認" sheetId="3" r:id="rId4"/></sheets><definedNames>${r3>1 ? `<definedName name="_xlnm._FilterDatabase" localSheetId="2" hidden="1">'入荷確認'!$A$1:$H$${r3}</definedName>` : ''}<definedName name="_xlnm.Print_Area" localSheetId="0">'便別集計'!$A$1:$${colL(lastCol)}$${r}</definedName></definedNames></workbook>`,
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="便別集計" sheetId="1" r:id="rId1"/><sheet name="読取データ" sheetId="2" r:id="rId3"/><sheet name="入荷確認" sheetId="3" r:id="rId4"/></sheets><definedNames>${r3>1 ? `<definedName name="_xlnm._FilterDatabase" localSheetId="2" hidden="1">'入荷確認'!$A$1:$I$${r3}</definedName>` : ''}<definedName name="_xlnm.Print_Area" localSheetId="0">'便別集計'!$A$1:$${colL(lastCol)}$${r}</definedName></definedNames></workbook>`,
     'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/></Relationships>`,
     'xl/worksheets/sheet1.xml': sheet,
