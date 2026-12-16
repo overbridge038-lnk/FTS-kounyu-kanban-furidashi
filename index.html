@@ -33,7 +33,7 @@
   #pastBar{display:none;margin-top:12px;padding:12px 14px;border-radius:12px;font-size:22px;font-weight:bold;align-items:center;gap:12px;flex-wrap:wrap}
   #pastBar.lock{display:flex;background:#fff6cc;color:#5c4400;border:3px solid var(--warn)}
   #pastBar.open{display:flex;background:#ffe0cc;color:#8a3000;border:3px solid #ff8a3d}
-  #pastBar.next{display:flex;background:#e3f5e8;color:#145c28;border:3px solid var(--ok)}
+  #pastBar.next{display:flex;background:#dfe8ff;color:#1f2a44;border:3px solid #5b7bd5}
   #pastBar button{font-size:22px;padding:12px 18px;border-radius:10px;border:2px solid #5c4400;background:#fff;font-weight:bold}
   /* カレンダー */
   .calHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
@@ -137,7 +137,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-16k</span>
+  <span class="ver">ver 2026-12-17b <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -253,7 +253,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-16k
+   購入かんばん 便別集計  ver 2026-12-17b
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -261,7 +261,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-16k';
+const VER = '2026-12-17b';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -289,21 +289,21 @@ function extractOrder(qr){ const m = /K\d{1,3}Z\d{13}([A-Z0-9]{4})/.exec(tailAft
 /* ---------- 言語 ---------- */
 const T = {
  ja:{title:'購入かんばん 便別集計',setting:'⚙ 設定',step1:'作業日を確認し、これから読む便のボタンを押す',step2:'テラのリーダーでかんばんのQRを読む（緑＝OK、赤＝NG）',step3:'便が終わったら「○便終了 → 保存・メール送信」を押す（その時点までの全便の表を送る）',today:'今日',sendBin:'{b}便終了 → 保存・メール送信',dupEda:'枝番の重複！ {p} 枝番{e} はすでに{b}便で読んでいます',stSent:'送信済',stUnsent:'未送信',cBin:'送る便',cNote:'その時点までの全便の表を送ります',week:'日月火水木金土',workDate:'作業日',scanHere:'ここにQRを読む',waiting:'便を選んで読んでください',binCount:'この便の枚数',dayCount:'全便の合計',undo:'↶ 1枚取り消し',send:'全便終了 → 保存・メール送信',download:'Excelをこの端末に保存',clear:'この日のデータを消す',ngLog:'異常の記録（二重読み・読めないQR）',setBins:'便の数（1〜20）',setTo:'送り先メール（複数はカンマ区切り。空欄ならGAS側の送り先）',setGas:'GASのURL（…/exec）',setKey:'合言葉（GASと同じもの）',setNote:'この設定はこの端末にだけ保存されます。',test:'GAS接続テスト',save:'保存',confirmTitle:'保存・メール送信の確認',cancel:'やめる',go:'送信する',
-   bin:'便',part:'品番',total:'合計',sum:'合計',ok:'OK',noBin:'先に便を選んでください',dup:'二重読み！ すでに{b}便で読んでいます',bad:'品番が読めないQRです',undone:'取り消しました',undoNone:'この便に取り消すデータがありません',undoQ:'{b}便の最後の1枚（{p}）を取り消しますか？',
+   bin:'便',part:'品番',total:'合計',sum:'合計',ok:'OK',noBin:'先に便を選んでください',dup:'二重読み！ すでに{b}便で読んでいます',bad:'品番が読めないQRです',undone:'取り消しました',undoNone:'この便に取り消すデータがありません',dupOther:'別の端末で読み済み（{b}便）：{p}',undoQ:'{b}便の最後の1枚（{p}）を取り消しますか？',
    sending:'送信中…そのまま待ってください',sentOk:'送信しました（{t}）ドライブ保存・メール送信済み',sentNg:'送信できませんでした：{e}　→ Wi-Fiを確認してもう一度。急ぐ時は「Excelをこの端末に保存」',sentNgGas:'送信できませんでした：{e}　→ ⚙設定の送り先・合言葉を確認してください（Wi-Fiの問題ではありません）',noGas:'設定でGASのURLを入れてください',noData:'読んだデータがありません',
-   cDate:'作業日',cParts:'品番の数',cSheets:'かんばん枚数',cTo:'送り先',cGasTo:'GASの設定どおり',zeroBins:'0枚の便があります：{l}（このままでよければ送信）',againQ:'この日は送信済みです。もう一度送りますか？',clearQ:'{d} のデータを全部消します。よろしいですか？',clearQ2:'まだ送信していません。本当に消しますか？',dateQ:'作業日を変えます。今のデータ（{d}）は未送信です。消して新しい日にしますか？',sentAt:'送信済み {t}',testOk:'つながりました',switched:'読み取り中に画面が切り替わりました（直前のキーを記録）。表の枚数が合っているか確かめてください',pastLock:'今日・次の稼働日のほかは、見る・送信だけです。読むときは上の「この日に読む」を押してください',pastMsgL:'{d} は今日・次の稼働日ではありません（見る・送信だけ）',pastMsgO:'{d} に読んでいます（今日ではありません）',nextMsg:'{d}（次の稼働日）の分を読んでいます',unlock:'この日に読む',unlockQ:'{d} に読み取りを追加します。今日ではありませんが、よろしいですか？',calNote:'緑＝送信済み・黄＝未送信（数字は枚数）。3か月より前の日は自動で消えます。',close:'閉じる',testNg:'つながりません：{e}'},
+   cDate:'作業日',cParts:'品番の数',cSheets:'かんばん枚数',cTo:'送り先',cGasTo:'GASの設定どおり',zeroBins:'0枚の便があります：{l}（このままでよければ送信）',againQ:'この日は送信済みです。もう一度送りますか？',clearQ:'{d} のデータを全部消します。よろしいですか？',clearQ2:'まだ送信していません。本当に消しますか？',dateQ:'作業日を変えます。今のデータ（{d}）は未送信です。消して新しい日にしますか？',sentAt:'送信済み {t}',testOk:'つながりました',switched:'読み取り中に画面が切り替わりました（直前のキーを記録）。表の枚数が合っているか確かめてください',pastLock:'今日ではない日は見る・送信だけです。読むときは上の「この日に読む」を押してください',pastMsgL:'{d} は今日ではありません（見る・送信だけ）',pastMsgO:'{d} に読んでいます（今日ではありません）',unlock:'この日に読む',nextMsg:'翌稼働日 {d} の分を読んでいます（そのまま読めます）',unlockQ:'{d} に読み取りを追加します。今日ではありませんが、よろしいですか？',calNote:'緑＝送信済み・黄＝未送信（数字は枚数）。3か月より前の日は自動で消えます。',close:'閉じる',testNg:'つながりません：{e}'},
  id:{title:'Kanban Pembelian per Pengiriman',setting:'⚙ Pengaturan',step1:'Cek tanggal kerja, tekan tombol pengiriman (bin) yang akan dibaca',step2:'Baca QR kanban dengan reader Tera (hijau=OK, merah=NG)',step3:'Setelah satu pengiriman selesai, tekan "Selesai → Simpan & Kirim" (tabel semua sampai saat ini)',today:'Hari ini',sendBin:'Bin {b} selesai → Simpan & Kirim',dupEda:'No. cabang ganda! {p} cabang {e} sudah dibaca di Bin {b}',stSent:'Terkirim',stUnsent:'Belum',cBin:'Bin',cNote:'Mengirim tabel semua bin sampai saat ini',week:'MSSRKJS',workDate:'Tanggal kerja',scanHere:'Baca QR di sini',waiting:'Pilih pengiriman lalu baca',binCount:'Jumlah pengiriman ini',dayCount:'Total semua',undo:'↶ Batal 1 lembar',send:'Selesai → Simpan & Kirim Email',download:'Simpan Excel di tablet ini',clear:'Hapus data hari ini',ngLog:'Catatan error (baca ganda / QR tidak terbaca)',setBins:'Jumlah pengiriman (1-20)',setTo:'Email tujuan (pisahkan dengan koma)',setGas:'URL GAS (…/exec)',setKey:'Kata kunci (sama dengan GAS)',setNote:'Pengaturan hanya disimpan di tablet ini.',test:'Tes koneksi GAS',save:'Simpan',confirmTitle:'Konfirmasi simpan & kirim',cancel:'Batal',go:'Kirim',
-   bin:'Bin',part:'No. Part',total:'Total',sum:'Total',ok:'OK',noBin:'Pilih pengiriman dulu',dup:'Baca ganda! Sudah dibaca di Bin {b}',bad:'No. part tidak terbaca',undone:'Dibatalkan',undoNone:'Tidak ada data untuk dibatalkan',undoQ:'Batalkan lembar terakhir Bin {b} ({p})?',
+   bin:'Bin',part:'No. Part',total:'Total',sum:'Total',ok:'OK',noBin:'Pilih pengiriman dulu',dup:'Baca ganda! Sudah dibaca di Bin {b}',bad:'No. part tidak terbaca',undone:'Dibatalkan',undoNone:'Tidak ada data untuk dibatalkan',dupOther:'Sudah dibaca di tablet lain (Bin {b}): {p} — tidak dihitung',undoQ:'Batalkan lembar terakhir Bin {b} ({p})?',
    sending:'Mengirim… tunggu',sentOk:'Terkirim ({t})',sentNg:'Gagal kirim: {e} → cek Wi-Fi lalu coba lagi',sentNgGas:'Gagal kirim: {e} → cek email tujuan / kata kunci di pengaturan (bukan masalah Wi-Fi)',noGas:'Isi URL GAS di pengaturan',noData:'Belum ada data',
-   cDate:'Tanggal',cParts:'Jumlah part',cSheets:'Jumlah kanban',cTo:'Tujuan',cGasTo:'Sesuai GAS',zeroBins:'Ada pengiriman 0 lembar: {l}',againQ:'Sudah terkirim. Kirim lagi?',clearQ:'Hapus semua data {d}?',clearQ2:'Belum terkirim. Yakin hapus?',dateQ:'Data {d} belum terkirim. Hapus dan ganti hari?',sentAt:'Terkirim {t}',testOk:'Terhubung',switched:'Layar berpindah saat membaca. Cek jumlah di tabel',pastLock:'Bukan hari ini: hanya lihat & kirim. Tekan "Baca di hari ini" untuk membaca',pastMsgL:'{d} bukan hari ini (lihat & kirim saja)',pastMsgO:'Membaca untuk {d} (bukan hari ini)',nextMsg:'Membaca untuk {d} (hari kerja berikutnya)',unlock:'Baca di hari ini',unlockQ:'Tambah data ke {d}? (bukan hari ini)',calNote:'Hijau=terkirim, kuning=belum (angka=jumlah). Data lebih dari 3 bulan dihapus otomatis.',close:'Tutup',testNg:'Tidak terhubung: {e}'},
+   cDate:'Tanggal',cParts:'Jumlah part',cSheets:'Jumlah kanban',cTo:'Tujuan',cGasTo:'Sesuai GAS',zeroBins:'Ada pengiriman 0 lembar: {l}',againQ:'Sudah terkirim. Kirim lagi?',clearQ:'Hapus semua data {d}?',clearQ2:'Belum terkirim. Yakin hapus?',dateQ:'Data {d} belum terkirim. Hapus dan ganti hari?',sentAt:'Terkirim {t}',testOk:'Terhubung',switched:'Layar berpindah saat membaca. Cek jumlah di tabel',pastLock:'Bukan hari ini: hanya lihat & kirim. Tekan "Baca di hari ini" untuk membaca',pastMsgL:'{d} bukan hari ini (lihat & kirim saja)',pastMsgO:'Membaca untuk {d} (bukan hari ini)',unlock:'Baca di hari ini',nextMsg:'Membaca untuk hari kerja berikutnya {d}',unlockQ:'Tambah data ke {d}? (bukan hari ini)',calNote:'Hijau=terkirim, kuning=belum (angka=jumlah). Data lebih dari 3 bulan dihapus otomatis.',close:'Tutup',testNg:'Tidak terhubung: {e}'},
  tl:{title:'Purchase Kanban bawat Biyahe',setting:'⚙ Settings',step1:'Tingnan ang petsa, pindutin ang biyahe (bin) na babasahin',step2:'Basahin ang QR ng kanban gamit ang Tera reader (berde=OK, pula=NG)',step3:'Kapag tapos ang biyahe, pindutin ang "Tapos → I-save at I-email" (lahat hanggang ngayon)',today:'Ngayon',sendBin:'Tapos Bin {b} → I-save at I-email',dupEda:'Dobleng branch no.! {p} branch {e} nabasa na sa Bin {b}',stSent:'Naipadala',stUnsent:'Hindi pa',cBin:'Bin',cNote:'Ipapadala ang talaan ng lahat hanggang ngayon',week:'LLMMHBS',workDate:'Petsa ng trabaho',scanHere:'Basahin ang QR dito',waiting:'Pumili ng biyahe at magbasa',binCount:'Bilang sa biyaheng ito',dayCount:'Kabuuan',undo:'↶ Bawiin ang 1',send:'Tapos → I-save at I-email',download:'I-save ang Excel sa tablet',clear:'Burahin ang data ng araw na ito',ngLog:'Talaan ng error (doble / hindi mabasa)',setBins:'Bilang ng biyahe (1-20)',setTo:'Email (hiwalay ng kuwit)',setGas:'GAS URL (…/exec)',setKey:'Password (pareho sa GAS)',setNote:'Sa tablet na ito lang naka-save.',test:'Subukan ang GAS',save:'I-save',confirmTitle:'Kumpirmahin',cancel:'Huwag',go:'Ipadala',
-   bin:'Bin',part:'Part No.',total:'Kabuuan',sum:'Kabuuan',ok:'OK',noBin:'Pumili muna ng biyahe',dup:'Doble! Nabasa na sa Bin {b}',bad:'Hindi mabasa ang part no.',undone:'Nabawi',undoNone:'Walang mababawi',undoQ:'Bawiin ang huli sa Bin {b} ({p})?',
+   bin:'Bin',part:'Part No.',total:'Kabuuan',sum:'Kabuuan',ok:'OK',noBin:'Pumili muna ng biyahe',dup:'Doble! Nabasa na sa Bin {b}',bad:'Hindi mabasa ang part no.',undone:'Nabawi',undoNone:'Walang mababawi',dupOther:'Nabasa na sa ibang tablet (Bin {b}): {p} — hindi binilang',undoQ:'Bawiin ang huli sa Bin {b} ({p})?',
    sending:'Ipinapadala… maghintay',sentOk:'Naipadala ({t})',sentNg:'Hindi naipadala: {e} → tingnan ang Wi-Fi',sentNgGas:'Hindi naipadala: {e} → tingnan ang email / password sa settings (hindi problema ng Wi-Fi)',noGas:'Ilagay ang GAS URL sa settings',noData:'Walang data',
-   cDate:'Petsa',cParts:'Bilang ng part',cSheets:'Bilang ng kanban',cTo:'Para kay',cGasTo:'Ayon sa GAS',zeroBins:'May biyaheng 0: {l}',againQ:'Naipadala na. Ipadala ulit?',clearQ:'Burahin lahat ng data ng {d}?',clearQ2:'Hindi pa naipadala. Burahin pa rin?',dateQ:'Hindi pa naipadala ang {d}. Burahin at palitan ang araw?',sentAt:'Naipadala {t}',testOk:'Konektado',switched:'Lumipat ang screen habang nagbabasa. Tingnan ang bilang sa talaan',pastLock:'Hindi ngayon: tingnan at ipadala lang. Pindutin ang "Basahin sa araw na ito"',pastMsgL:'{d} ay hindi ngayon (tingnan at ipadala lang)',pastMsgO:'Nagbabasa para sa {d} (hindi ngayon)',nextMsg:'Nagbabasa para sa {d} (susunod na araw ng trabaho)',unlock:'Basahin sa araw na ito',unlockQ:'Magdagdag sa {d}? (hindi ngayon)',calNote:'Berde=naipadala, dilaw=hindi pa (bilang). Binubura ang lampas 3 buwan.',close:'Isara',testNg:'Hindi konektado: {e}'},
+   cDate:'Petsa',cParts:'Bilang ng part',cSheets:'Bilang ng kanban',cTo:'Para kay',cGasTo:'Ayon sa GAS',zeroBins:'May biyaheng 0: {l}',againQ:'Naipadala na. Ipadala ulit?',clearQ:'Burahin lahat ng data ng {d}?',clearQ2:'Hindi pa naipadala. Burahin pa rin?',dateQ:'Hindi pa naipadala ang {d}. Burahin at palitan ang araw?',sentAt:'Naipadala {t}',testOk:'Konektado',switched:'Lumipat ang screen habang nagbabasa. Tingnan ang bilang sa talaan',pastLock:'Hindi ngayon: tingnan at ipadala lang. Pindutin ang "Basahin sa araw na ito"',pastMsgL:'{d} ay hindi ngayon (tingnan at ipadala lang)',pastMsgO:'Nagbabasa para sa {d} (hindi ngayon)',unlock:'Basahin sa araw na ito',nextMsg:'Nagbabasa para sa susunod na araw ng trabaho {d}',unlockQ:'Magdagdag sa {d}? (hindi ngayon)',calNote:'Berde=naipadala, dilaw=hindi pa (bilang). Binubura ang lampas 3 buwan.',close:'Isara',testNg:'Hindi konektado: {e}'},
  en:{title:'Purchase Kanban by Delivery',setting:'⚙ Settings',step1:'Check the work date and press the delivery (bin) button',step2:'Scan the kanban QR with the Tera reader (green=OK, red=NG)',step3:'When a delivery is done, press "Done → Save & Email" (sends the table so far)',today:'Today',sendBin:'Bin {b} done → Save & Email',dupEda:'Duplicate branch no.! {p} branch {e} already read in Bin {b}',stSent:'Sent',stUnsent:'Not sent',cBin:'Bin',cNote:'Sends the table of all bins so far',week:'SMTWTFS',workDate:'Work date',scanHere:'Scan QR here',waiting:'Select a delivery and scan',binCount:'This delivery',dayCount:'All deliveries',undo:'↶ Undo 1',send:'All done → Save & Email',download:'Save Excel on this tablet',clear:'Delete this day',ngLog:'Error log (double scan / unreadable)',setBins:'Number of deliveries (1-20)',setTo:'Recipients (comma separated)',setGas:'GAS URL (…/exec)',setKey:'Passphrase (same as GAS)',setNote:'Saved on this tablet only.',test:'Test GAS',save:'Save',confirmTitle:'Confirm save & email',cancel:'Cancel',go:'Send',
-   bin:'Bin',part:'Part No.',total:'Total',sum:'Total',ok:'OK',noBin:'Select a delivery first',dup:'Double scan! Already read in Bin {b}',bad:'Part number not readable',undone:'Undone',undoNone:'Nothing to undo',undoQ:'Undo the last one in Bin {b} ({p})?',
+   bin:'Bin',part:'Part No.',total:'Total',sum:'Total',ok:'OK',noBin:'Select a delivery first',dup:'Double scan! Already read in Bin {b}',bad:'Part number not readable',undone:'Undone',undoNone:'Nothing to undo',dupOther:'Already read on another tablet (Bin {b}): {p} — not counted',undoQ:'Undo the last one in Bin {b} ({p})?',
    sending:'Sending… please wait',sentOk:'Sent ({t})',sentNg:'Failed: {e} → check Wi-Fi and retry',sentNgGas:'Failed: {e} → check the email address / password in settings (not a Wi-Fi problem)',noGas:'Enter the GAS URL in settings',noData:'No data',
-   cDate:'Date',cParts:'Parts',cSheets:'Kanban',cTo:'To',cGasTo:'GAS default',zeroBins:'Deliveries with 0: {l}',againQ:'Already sent. Send again?',clearQ:'Delete all data for {d}?',clearQ2:'Not sent yet. Really delete?',dateQ:'Data for {d} is not sent. Delete and change day?',sentAt:'Sent {t}',testOk:'Connected',switched:'The screen switched while scanning. Check the counts in the table',pastLock:'Not today: view & send only. Press "Scan on this day" to scan',pastMsgL:'{d} is not today (view & send only)',pastMsgO:'Scanning for {d} (not today)',nextMsg:'Scanning for {d} (next work day)',unlock:'Scan on this day',unlockQ:'Add scans to {d}? It is not today.',calNote:'Green=sent, yellow=not sent (number=kanban). Days older than 3 months are deleted automatically.',close:'Close',testNg:'Not connected: {e}'}
+   cDate:'Date',cParts:'Parts',cSheets:'Kanban',cTo:'To',cGasTo:'GAS default',zeroBins:'Deliveries with 0: {l}',againQ:'Already sent. Send again?',clearQ:'Delete all data for {d}?',clearQ2:'Not sent yet. Really delete?',dateQ:'Data for {d} is not sent. Delete and change day?',sentAt:'Sent {t}',testOk:'Connected',switched:'The screen switched while scanning. Check the counts in the table',pastLock:'Not today: view & send only. Press "Scan on this day" to scan',pastMsgL:'{d} is not today (view & send only)',pastMsgO:'Scanning for {d} (not today)',unlock:'Scan on this day',nextMsg:'Scanning for the next working day {d}',unlockQ:'Add scans to {d}? It is not today.',calNote:'Green=sent, yellow=not sent (number=kanban). Days older than 3 months are deleted automatically.',close:'Close',testNg:'Not connected: {e}'}
 };
 /* 2026-12-16h：ドライブ保存・閲覧専用・入荷確認の言葉 */
 const T2 = {
@@ -312,7 +312,7 @@ const T2 = {
    setView:'閲覧専用（事務所のPC）：読み取り・入力はできず、ドライブのデータを見るだけ',setHol:'休日（土日のほかに休む日）：押すと赤＝休み。もう一度押すと戻る',holList:'休日：{l}',holNone:'休日の登録はありません（土日は休み）',arrExtra:'予定外',
    calNote:'緑＝送信済み・黄＝未送信（数字は枚数）。「入」＝入荷確認を入力した日（赤は予定と差あり）。',
    kana:'日本語入力（かな）になっています。読めません。タブレットの日本語入力を切って（半角／英数）、もう一度読んでください',arrTitle:'入荷確認（振出し → 入荷）',arrInfo:'入荷日 {d} ← 振出し日 {f}（前の稼働日の同じ便）',arrLoading:'振出しのデータを読み込み中…',arrNoPlan:'振出し日 {f} のデータが見つかりません（予定0として表示）',arrErr:'振出しのデータを読み込めませんでした：{e}',
-   arrLock:'今日・次の稼働日のほかは見るだけです。入力するときは上の「この日に読む」を押してください',arrFill:'＝予定',arrPlan:'予定',arrAct:'実績',arrDiff:'差',arrCum:'今月の差の累計',arrWhy:'理由',arrLeft:'未入力 {n}マス',arrAllDone:'全部入力済み',
+   arrLock:'今日ではない日は見るだけです。入力するときは上の「この日に読む」を押してください',arrFill:'＝予定',arrPlan:'予定',arrAct:'実績',arrDiff:'差',arrCum:'今月の差の累計',arrWhy:'理由',arrLeft:'未入力 {n}マス',arrAllDone:'全部入力済み',
    arrAddPh:'予定にない品番',arrAddBtn:'＋ 品番を追加',arrAddBad:'品番の形がちがいます',arrNote:'各マスの上の小さい数字＝予定（前の稼働日に振出した枚数）。下の欄に実際に入荷した枚数を入れる。緑＝予定どおり・赤＝足りない・黄＝多い。「＝予定」でその便の空欄を予定どおりにできる。',
    arrFillQ:'{b}便の空欄を、予定どおりの枚数で埋めますか？',why:['','遅れ','分納','前倒し','誤品','その他'],arrNone:'この日の入荷予定はありません'},
  id:{reload:'Muat ulang',viewMsg:'Hanya lihat (kantor) — data dari Drive {t}',viewLoading:'Memuat dari Drive…',viewNone:'Tidak ada data di Drive untuk hari ini',viewErr:'Gagal memuat: {e}',cloudOk:'☁ Tersimpan di Drive',cloudWait:'☁ Menyimpan…',cloudPend:'☁ Menunggu {n} hari',cloudNg:'☁ Gagal simpan ke Drive (dicoba lagi otomatis)',
@@ -342,7 +342,59 @@ const today = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimez
 let set = Object.assign({bins:10, to:'', gas:'', key:'', view:false, hol:'2026-12-26〜2027-01-05'}, JSON.parse(localStorage.getItem(KEY_SET)||'{}'));
 let data = JSON.parse(localStorage.getItem(KEY_DATA)||'null') || newDay(today());
 // 2026-12-15d：前の版は枝番・オーダーを決まった位置で読んでいて、ずれていた。残っているデータもQR全文から読み直す（fixDay）
-function newDay(d){ return {date:d, cur:0, scans:[], ng:[], sent:{}}; }
+function newDay(d){ return {date:d, cur:0, scans:[], ng:[], sent:{}, del:[]}; }
+/* ---------- 複数タブレットのデータを足し合わせる（2026-12-17b）----------
+   タブレットとGASで同じ中身の関数。どちらが先に届いても、同じ結果になる。
+   ・scans / ng：id ごとに足し合わせる。del（取り消した id）に入っているものは消す
+   ・同じQR、または同じ「品番＋オーダー＋枝番」が2台で読まれたら、先に読んだ1枚だけ残し、あとの分は異常の記録へ
+   ・sent（便ごとの送信記録）：便ごとに新しい方
+   ・arr（入荷確認）：あとから入力した方（arrTs が大きい方） */
+function mergeDay(a, b) {
+  a = a || {}; b = b || {};
+  const sid = function (s) { return s.id || ('q:' + s.q); };
+  const nid = function (n) { return n.id || ('n:' + n.t + '|' + n.msg + '|' + (n.p || '')); };
+  const del = {};
+  (a.del || []).concat(b.del || []).forEach(function (x) { del[x] = 1; });
+  const sm = {};
+  (a.scans || []).concat(b.scans || []).forEach(function (s) { const k = sid(s); if (!del[k] && !sm[k]) sm[k] = s; });
+  const all = Object.keys(sm).map(function (k) { return sm[k]; });
+  all.sort(function (x, y) { return ((x.ts || 0) - (y.ts || 0)) || (sid(x) < sid(y) ? -1 : sid(x) > sid(y) ? 1 : 0); });
+  const seenQ = {}, seenE = {}, scans = [], dupNg = [];
+  all.forEach(function (s) {
+    const ek = s.e ? (s.p + '|' + s.o + '|' + s.e) : '';
+    const first = seenQ[s.q] || (ek && seenE[ek]);
+    if (first) {
+      dupNg.push({ id: 'dup:' + sid(s), t: s.t, b: s.b, p: s.p, q: s.q, by: s.by || '',
+        msg: '別のタブレットと二重読み（' + first.b + '便で先に読まれていました。数に入れていません）' });
+      return;
+    }
+    seenQ[s.q] = s; if (ek) seenE[ek] = s; scans.push(s);
+  });
+  const nm = {};
+  (a.ng || []).concat(b.ng || [], dupNg).forEach(function (n) { const k = nid(n); if (!del[k] && !nm[k]) nm[k] = n; });
+  const ng = Object.keys(nm).map(function (k) { return nm[k]; });
+  ng.sort(function (x, y) { return String(x.t) < String(y.t) ? -1 : String(x.t) > String(y.t) ? 1 : 0; });
+  const sent = {};
+  [a.sent || {}, b.sent || {}].forEach(function (S) {
+    Object.keys(S).forEach(function (k) { if (!sent[k] || (S[k].ts || 0) > (sent[k].ts || 0)) sent[k] = S[k]; });
+  });
+  const out = {};
+  Object.keys(b).forEach(function (k) { out[k] = b[k]; });
+  Object.keys(a).forEach(function (k) { out[k] = a[k]; });
+  out.date = a.date || b.date;
+  out.scans = scans; out.ng = ng; out.sent = sent; out.del = Object.keys(del);
+  const ta = a.arrTs || 0, tb = b.arrTs || 0;
+  if (tb > ta || (tb === ta && !a.arr && b.arr)) { out.arr = b.arr; out.arrTs = tb; } else { out.arr = a.arr; out.arrTs = ta; }
+  if (!out.arr) delete out.arr;
+  return out;
+}
+
+// この端末の名前（自動）。読んだかんばんに付けて、どのタブレットで読んだか分かるようにする
+if (!set.tid){ set.tid = 'T' + Math.random().toString(36).slice(2,6).toUpperCase(); localStorage.setItem(KEY_SET, JSON.stringify(set)); }
+const newId = () => set.tid + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+const sidOf = s => s.id || ('q:' + s.q);
+const nidOf = n => n.id || ('n:' + n.t + '|' + n.msg + '|' + (n.p || ''));
+const daySig = d => JSON.stringify([d.scans.map(sidOf), d.ng.map(nidOf), [...(d.del||[])].sort(), Object.keys(d.sent||{}).sort().map(k=>[k,d.sent[k].ts||0,d.sent[k].n]), d.arrTs||0]);
 // 便ごとの送信記録 sent[便]={at, n}：送ったときの枚数と今の枚数が同じなら「送信済」
 const binN = b => data.scans.filter(s=>s.b===b).length;
 const isSent = b => !!(data.sent[b] && data.sent[b].n === binN(b));
@@ -376,12 +428,15 @@ const dbGet = date => dbDo('readonly', st => st.get(date), () => JSON.parse(loca
 const dbDel = date => dbDo('readwrite', st => st.delete(date), () => localStorage.removeItem('kkb_day_'+date));
 const dbKeys = () => dbDo('readonly', st => st.getAllKeys(), () => Object.keys(localStorage).filter(k=>k.startsWith('kkb_day_')).map(k=>k.slice(8))).then(x => x||[]);
 function fixDay(d){                     // 古い形のデータを今の形にそろえる
-  if (!d.sent) d.sent = {}; if (!d.ng) d.ng = []; if (!d.scans) d.scans = [];
+  if (!d.sent) d.sent = {}; if (!d.ng) d.ng = []; if (!d.scans) d.scans = []; if (!d.del) d.del = [];
   for (const x of d.scans) if (x.q){ x.e = extractEda(x.q); x.o = extractOrder(x.q); }
   return d;
 }
 function saveData(){
   if (set.view) return;                                // 閲覧専用（事務所）は書かない
+  const aj = JSON.stringify(data.arr || null);         // 入荷確認を変えたら時刻をつける（2台で入力したとき、新しい方を残す）
+  if (lastArr[data.date] !== undefined && lastArr[data.date] !== aj) data.arrTs = Date.now();
+  lastArr[data.date] = aj;
   const js = JSON.stringify(data);
   localStorage.setItem(KEY_DATA, js);
   if (hasContent(data)){ dayIdx[data.date] = daySum(data); dbPut(data); }
@@ -389,7 +444,7 @@ function saveData(){
   localStorage.setItem(KEY_DAYS, JSON.stringify(dayIdx));
   if (lastJs[data.date] !== js){ lastJs[data.date] = js; markPend(data.date); }   // 変わったときだけドライブへ送る
 }
-const lastJs = {};
+const lastJs = {}, lastArr = {}, lastVer = {};
 
 /* ---------- ドライブへの保存（2026-12-16h） ----------
    読むたび・入力するたびに、その日のデータを丸ごと GAS へ送る（1.5秒まとめてから）。
@@ -419,11 +474,12 @@ async function syncNow(){
     for (const d of dates){
       const seq = pend[d];
       const day = d === data.date ? data : await dbGet(d);
-      if (day && hasContent(day)){
+      if (day && (hasContent(day) || (day.del && day.del.length))){
         const al = arrListOf(day);
-        await gasCall(Object.assign({action:'save', day:Object.assign({}, day, {sum:daySum(day)})}, al ? {arrList:al} : {}));
+        const j = await gasCall(Object.assign({action:'save', day:Object.assign({}, day, {sum:daySum(day)})}, al ? {arrList:al} : {}));
         cloudIdx[d] = daySum(day);
-      } else { await gasCall({action:'save', del:true, date:d}); delete cloudIdx[d]; }
+        if (j.day){ if (pend[d] === seq){ delete pend[d]; localStorage.setItem(KEY_PEND, JSON.stringify(pend)); } await applyRemote(j.day, j.ver); }   // 全台の分を足し合わせた結果をもらう
+      }   // 2026-12-17b：中身の無い日はドライブを消さない（ほかのタブレットの分が消えるため）。消すときは「消した id」を送る
       if (pend[d] === seq){ delete pend[d]; localStorage.setItem(KEY_PEND, JSON.stringify(pend)); }   // 送っている間に変わったら、もう一度送る
     }
     cloudErr = '';
@@ -431,6 +487,43 @@ async function syncNow(){
   syncing = false; drawCloud();
   if (Object.keys(pend).length) syncT = setTimeout(syncNow, cloudErr ? 30000 : 300);
 }
+/* ---------- ほかのタブレットの分を取りこむ（2026-12-17b） ----------
+   5秒ごとにドライブの版（ver）を見て、変わっていたらその日のデータをもらって足し合わせる。 */
+async function applyRemote(remote, ver){
+  if (!remote || !remote.date) return;
+  const d = remote.date;
+  if (ver) lastVer[d] = ver;
+  const rs = daySig(fixDay(mergeDay(remote, {})));
+  if (d !== data.date){                                // 開いていない日はタブレットの控えだけ足し合わせる
+    const loc = await dbGet(d); const m = fixDay(mergeDay(loc || {}, remote)); m.cur = loc ? loc.cur : 0;
+    if (hasContent(m)){ dbPut(m); dayIdx[d] = daySum(m); localStorage.setItem(KEY_DAYS, JSON.stringify(dayIdx)); }
+    if (daySig(m) !== rs) markPend(d);
+    return;
+  }
+  const before = daySig(data), mine = data.scans.filter(s => s.by === set.tid);
+  const m = fixDay(mergeDay(data, remote)); m.cur = data.cur;
+  const keep = new Set(m.scans.map(sidOf)), gone = new Set(m.del);
+  const lost = mine.filter(s => !keep.has(sidOf(s)) && !gone.has(sidOf(s)));   // この端末で読んだのに、別のタブレットが先だった
+  data = m;
+  const js = JSON.stringify(data); localStorage.setItem(KEY_DATA, js); lastJs[d] = js; lastArr[d] = JSON.stringify(data.arr || null);
+  if (hasContent(data)){ dayIdx[d] = daySum(data); dbPut(data); } localStorage.setItem(KEY_DAYS, JSON.stringify(dayIdx));
+  if (daySig(data) !== rs) markPend(d);                // こちらにしか無い分があれば送る
+  if (lost.length){ const x = lost[lost.length-1], f = data.scans.find(s => s.q === x.q || (x.e && s.p===x.p && s.o===x.o && s.e===x.e));
+    beep(false); setAndon('ng', t('dupOther', {b: f ? f.b : '?', p: x.p})); }
+  if (daySig(data) !== before || lost.length) render();
+}
+let pulling = false;
+async function pullNow(){
+  if (set.view || !set.gas || pulling || syncing || document.hidden || pend[data.date]) return;
+  pulling = true; const d = data.date;
+  try{
+    const j = await gasCall({action:'get', date:d, since:lastVer[d] || ''});
+    if (data.date === d && !pend[d] && !j.same){ if (j.day) await applyRemote(j.day, j.ver); else if (j.ver) lastVer[d] = j.ver; }
+  }catch(e){}
+  pulling = false;
+}
+setInterval(pullNow, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pullNow(); });
 function drawCloud(){
   const c = $('cloud'); if (!c) return;
   const n = Object.keys(pend).length;
@@ -450,8 +543,7 @@ async function loadCloudIdx(){
 const isToday = () => data.date === today();
 const dLabel = d => { if (lang!=='ja') return d; const x=new Date(d+'T00:00:00'); return `${x.getMonth()+1}月${x.getDate()}日`; };
 let unlockDate = '';                                   // 「この日に読む」を押した日（日を変えると元に戻る）
-/* 2026-12-16k：当日に翌日分も作業するので、今日と「次の稼働日」（土日・休日をとばす）は、そのまま読める。
-   それ以外の日（過去の日・もっと先の日）は、今までどおり「この日に読む」を押してから。 */
+// 2026-12-17：当日に翌日分も作業するので、今日と「翌稼働日」（土日・設定の休日をとばす）はそのまま読める
 const isNextWork = () => data.date === nextWork(today());
 const canScan = () => !set.view && (isToday() || isNextWork() || unlockDate === data.date);
 let openTok = 0, viewAt = '', viewErr = '';
@@ -474,6 +566,7 @@ async function openDay(d, quiet){                      // その日のデータ�
   if (!set.view){ localStorage.setItem(KEY_DATA, JSON.stringify(data)); lastJs[d] = lastJs[d] || JSON.stringify(data); }
   setAndon('', canScan() ? t('waiting') : t('pastMsgL',{d:dLabel(d)})); render();
   loadPlan();
+  if (!set.view){ lastVer[d] = ''; lastArr[d] = JSON.stringify(data.arr || null); pullNow(); }   // 開いた日は、ほかのタブレットの分もすぐ取りこむ
 }
 async function pruneOld(){                             // 3か月より前の日を消す
   const lim = new Date(); lim.setDate(lim.getDate()-KEEP_DAYS); lim.setMinutes(lim.getMinutes()-lim.getTimezoneOffset());
@@ -510,8 +603,9 @@ function render(){
     : `${data.date} (${wk[dd.getDay()]})`;
   // 今日ではない日の帯
   const pb = $('pastBar');
-  pb.className = isToday() ? '' : isNextWork() ? 'next' : (canScan() ? 'open' : 'lock');
-  $('pastMsg').textContent = isToday() ? '' : t(isNextWork() ? 'nextMsg' : canScan() ? 'pastMsgO' : 'pastMsgL', {d:dLabel(data.date)});
+  const nx = !isToday() && isNextWork() && !set.view;
+  pb.className = isToday() ? '' : nx ? 'next' : (canScan() ? 'open' : 'lock');
+  $('pastMsg').textContent = isToday() ? '' : t(nx ? 'nextMsg' : canScan() ? 'pastMsgO' : 'pastMsgL', {d:dLabel(data.date)});
   $('btnUnlock').style.display = canScan() ? 'none' : '';
   $('curBin').textContent = data.cur ? `${data.cur}${t('bin')}` : '';
   $('btnSend').textContent = data.cur ? t('sendBin',{b:data.cur}) : t('send');
@@ -604,14 +698,14 @@ function onScan(raw){
   const e = extractEda(qr), o = extractOrder(qr);
   const dupE = e && data.scans.find(s=>s.p===p && s.o===o && s.e===e);
   if (dupE){ ng(t('dupEda',{p,e,b:dupE.b}), p+' / '+o+' / '+e); return; }  // 枝番の重複も数えない
-  data.scans.push({q:qr, p, e, o, b:data.cur, t:now()});
+  data.scans.push({id:newId(), q:qr, p, e, o, b:data.cur, t:now(), ts:Date.now(), by:set.tid});
   saveData(); beep(true);
   setAndon('ok', `${t('ok')}　${p}`);
   render();
 }
 function ng(msg, p, q, keys){
   beep(false); setAndon('ng', msg);
-  const rec = {t:now(), b:data.cur||0, msg, p};
+  const rec = {id:newId(), t:now(), b:data.cur||0, msg, p, by:set.tid};
   if (q) rec.q = q;                                   // 読めなかったQRは全文を残す（原因調べ用・Excelの2枚目に出る）
   if (keys && keys.length) rec.k = keys.join(' ');   // そのとき止めたキー
   data.ng.push(rec); saveData(); render();
@@ -713,7 +807,7 @@ function holStr(st){                                  // 休日の集まり → 
   for (let i=0;i<a.length;i++){ let j=i; while (j+1<a.length && a[j+1]===addDay(a[j],1)) j++; out.push(i===j ? a[i] : a[i]+'〜'+a[j]); i=j; }
   return out.join(', ');
 }
-function nextWork(ds){
+function nextWork(ds){                                 // 次の稼働日（土日・設定の休日をとばす）
   const hol = holSet(); let d = ds;
   for (let i=0;i<60;i++){ d = addDay(d, 1); const w = new Date(d+'T00:00:00').getDay(); if (w!==0 && w!==6 && !hol.has(d)) return d; }
   return addDay(ds, 1);
@@ -875,7 +969,7 @@ $('btnUndo').onclick = () => {
   let i=-1; for (let k=data.scans.length-1;k>=0;k--) if (data.scans[k].b===data.cur){ i=k; break; }
   if (i<0){ setAndon('', t('undoNone')); return; }
   if (!confirm(t('undoQ',{b:data.cur,p:data.scans[i].p}))) return;
-  data.scans.splice(i,1); saveData(); setAndon('', t('undone')); render();
+  data.del.push(sidOf(data.scans[i])); data.scans.splice(i,1); saveData(); setAndon('', t('undone')); render();
 };
 
 /* ---------- 作業日・消去 ---------- */
@@ -897,7 +991,11 @@ $('btnClear').onclick = () => {
   if (!canScan()){ setAndon('ng', t('pastLock')); return; }
   if (!confirm(t('clearQ',{d:data.date}))) return;
   if (anyUnsent() && !confirm(t('clearQ2'))) return;
-  data = newDay(data.date); saveData(); setAndon('', t('waiting')); render();
+  // 2026-12-17b：ほかのタブレットにも消したことが伝わるよう、消した id を残す
+  const del = data.del.concat(data.scans.map(sidOf), data.ng.map(nidOf));
+  const cur = data.cur; data = newDay(data.date); data.del = del; data.cur = cur;
+  if (lastArr[data.date] !== 'null') data.arrTs = Date.now();
+  saveData(); setAndon('', t('waiting')); render();
 };
 
 /* ---------- カレンダー ---------- */
@@ -991,7 +1089,7 @@ $('btnGo').onclick = async () => {
     if (!j.ok){ const er = new Error(j.error||'NG'); er.gas = true; throw er; }   // GASが断った（送り先・合言葉など）
     const at = new Date().toLocaleString('ja-JP');
     // 送った表には全便が入っているので、データのある便をすべて「送信済」にする
-    for (const b of new Set(data.scans.map(s=>s.b))) data.sent[b] = {at, n:binN(b)};
+    for (const b of new Set(data.scans.map(s=>s.b))) data.sent[b] = {at, n:binN(b), ts:Date.now()};
     saveData(); showState('ok', `${data.cur}${t('bin')}：` + t('sentOk',{t:at})); render();
   }catch(e){
     // GASが断った時は設定の確認、つながらない時はWi-Fiの確認を出す
@@ -1062,10 +1160,10 @@ function makeExcel(){
 <headerFooter><oddFooter>&amp;R購入かんばん便別集計 ver ${VER}</oddFooter></headerFooter>
 </worksheet>`;
   /* 2枚目：読み取ったQRの元データ（トラブル時の調査用。印刷はしない） */
-  let x2 = `<row r="1">${str(1,1,'No',2)}${str(1,2,'読取時刻',2)}${str(1,3,'便',2)}${str(1,4,'品番',2)}${str(1,5,'オーダー',2)}${str(1,6,'枝番',2)}${str(1,7,'QRコード（読み取ったまま）',2)}</row>`;
+  let x2 = `<row r="1">${str(1,1,'No',2)}${str(1,2,'読取時刻',2)}${str(1,3,'便',2)}${str(1,4,'品番',2)}${str(1,5,'オーダー',2)}${str(1,6,'枝番',2)}${str(1,7,'QRコード（読み取ったまま）',2)}${str(1,8,'端末',2)}</row>`;
   data.scans.forEach((sc,i) => {
     const rr = i+2;
-    x2 += `<row r="${rr}">${num(rr,1,i+1,4)}${str(rr,2,sc.t,4)}${num(rr,3,sc.b,4)}${str(rr,4,sc.p,3)}${str(rr,5,sc.o||'',4)}${str(rr,6,sc.e||'',4)}${str(rr,7,sc.q,8)}</row>`;
+    x2 += `<row r="${rr}">${num(rr,1,i+1,4)}${str(rr,2,sc.t,4)}${num(rr,3,sc.b,4)}${str(rr,4,sc.p,3)}${str(rr,5,sc.o||'',4)}${str(rr,6,sc.e||'',4)}${str(rr,7,sc.q,8)}${str(rr,8,sc.by||'',4)}</row>`;
   });
   let r2 = data.scans.length + 1;
   if (data.ng.length){
@@ -1162,6 +1260,7 @@ function zip(files){
 data = fixDay(data);
 if (set.view) data = newDay(today());                 // 事務所はドライブから読む
 applyLang(); focusScan();
+$('tidShow').textContent = set.view ? '' : '・' + set.tid;
 (async () => {
   await loadCloudIdx();
   if (set.view){
