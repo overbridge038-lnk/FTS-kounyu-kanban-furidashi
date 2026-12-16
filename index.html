@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>購入かんばん 便別集計</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f2a44">
+<link rel="icon" href="icon-192.png">
 <style>
   /* ===== 見た目の設定（現場で変えてよい） ===== */
   :root{
@@ -71,7 +74,7 @@
 <body>
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
-  <span class="ver">ver 2026-12-16</span>
+  <span class="ver">ver 2026-12-16b</span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -158,13 +161,13 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-16
+   購入かんばん 便別集計  ver 2026-12-16b
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
    ・データはこの端末（localStorage）に残る＝途中で閉じても消えない
    ========================================================= */
-const VER = '2026-12-16';
+const VER = '2026-12-16b';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -335,6 +338,23 @@ let timer;
 $('scanBox').addEventListener('keydown', e => {
   if (e.key==='Enter'){ e.preventDefault(); clearTimeout(timer); const v=e.target.value; e.target.value=''; onScan(v); }
 });
+/* 2026-12-16：テラのリーダーは、QRの中の目に見えない区切り文字（GS・RS・EOT など）を「Ctrl＋キー」で送る。
+   Chrome がそれを「タブの切り替え（Ctrl+1・Ctrl+Tab など）」と受け取り、誤品照合のタブへ飛んでいた。
+   この画面では Ctrl・Alt つきのキーと Tab を止め、読み取り欄に空白（区切り）として入れる。 */
+let ctrlCount = 0;
+window.addEventListener('keydown', e => {
+  if (document.querySelector('.modal.show')) return;               // 設定・確認の画面では止めない
+  const mod = e.ctrlKey || e.altKey || e.metaKey;
+  if (!mod && e.key !== 'Tab') return;
+  if (['Control','Alt','Meta','Shift'].includes(e.key)) return;     // 押しただけ（文字なし）
+  e.preventDefault(); e.stopPropagation();
+  ctrlCount++;
+  const sb = $('scanBox'); focusScan();
+  sb.value += ' '; sb.dispatchEvent(new Event('input'));             // 区切りの位置を残し、0.2秒の確定タイマーも続ける
+}, true);
+// ほかのタブ・アプリから戻ったら、すぐ読み取り欄へ
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(focusScan, 0); });
+window.addEventListener('focus', () => setTimeout(focusScan, 0));
 $('scanBox').addEventListener('input', e => {
   clearTimeout(timer);
   timer = setTimeout(()=>{ const v=e.target.value; if (v.length>=60){ e.target.value=''; onScan(v); } }, 200);
