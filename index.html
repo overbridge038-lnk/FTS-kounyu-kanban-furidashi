@@ -136,7 +136,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-16i</span>
+  <span class="ver">ver 2026-12-16j</span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -252,7 +252,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-16i
+   購入かんばん 便別集計  ver 2026-12-16j
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -260,7 +260,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-16i';
+const VER = '2026-12-16j';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -310,19 +310,19 @@ const T2 = {
    cloudOk:'☁ ドライブ保存済み',cloudWait:'☁ ドライブへ保存中…',cloudPend:'☁ 保存待ち {n}日',cloudNg:'☁ ドライブに保存できません（自動で再送）',
    setView:'閲覧専用（事務所のPC）：読み取り・入力はできず、ドライブのデータを見るだけ',setHol:'休日（土日のほかに休む日）：押すと赤＝休み。もう一度押すと戻る',holList:'休日：{l}',holNone:'休日の登録はありません（土日は休み）',arrExtra:'予定外',
    calNote:'緑＝送信済み・黄＝未送信（数字は枚数）。「入」＝入荷確認を入力した日（赤は予定と差あり）。',
-   arrTitle:'入荷確認（振出し → 入荷）',arrInfo:'入荷日 {d} ← 振出し日 {f}（前の稼働日の同じ便）',arrLoading:'振出しのデータを読み込み中…',arrNoPlan:'振出し日 {f} のデータが見つかりません（予定0として表示）',arrErr:'振出しのデータを読み込めませんでした：{e}',
+   kana:'日本語入力（かな）になっています。読めません。タブレットの日本語入力を切って（半角／英数）、もう一度読んでください',arrTitle:'入荷確認（振出し → 入荷）',arrInfo:'入荷日 {d} ← 振出し日 {f}（前の稼働日の同じ便）',arrLoading:'振出しのデータを読み込み中…',arrNoPlan:'振出し日 {f} のデータが見つかりません（予定0として表示）',arrErr:'振出しのデータを読み込めませんでした：{e}',
    arrLock:'今日ではない日は見るだけです。入力するときは上の「この日に読む」を押してください',arrFill:'＝予定',arrPlan:'予定',arrAct:'実績',arrDiff:'差',arrCum:'今月の差の累計',arrWhy:'理由',arrLeft:'未入力 {n}マス',arrAllDone:'全部入力済み',
    arrAddPh:'予定にない品番',arrAddBtn:'＋ 品番を追加',arrAddBad:'品番の形がちがいます',arrNote:'各マスの上の小さい数字＝予定（前の稼働日に振出した枚数）。下の欄に実際に入荷した枚数を入れる。緑＝予定どおり・赤＝足りない・黄＝多い。「＝予定」でその便の空欄を予定どおりにできる。',
    arrFillQ:'{b}便の空欄を、予定どおりの枚数で埋めますか？',why:['','遅れ','分納','前倒し','誤品','その他'],arrNone:'この日の入荷予定はありません'},
  id:{reload:'Muat ulang',viewMsg:'Hanya lihat (kantor) — data dari Drive {t}',viewLoading:'Memuat dari Drive…',viewNone:'Tidak ada data di Drive untuk hari ini',viewErr:'Gagal memuat: {e}',cloudOk:'☁ Tersimpan di Drive',cloudWait:'☁ Menyimpan…',cloudPend:'☁ Menunggu {n} hari',cloudNg:'☁ Gagal simpan ke Drive (dicoba lagi otomatis)',
-   arrTitle:'Cek kedatangan (pesan → datang)',arrInfo:'Tanggal datang {d} ← tanggal pesan {f}',arrLoading:'Memuat data pesanan…',arrLock:'Bukan hari ini: hanya lihat. Tekan "Baca di hari ini" untuk mengisi',arrFill:'=Rencana',arrPlan:'Rencana',arrAct:'Aktual',arrDiff:'Selisih',arrCum:'Akumulasi bulan ini',arrWhy:'Alasan',arrLeft:'Belum diisi {n}',arrAllDone:'Semua terisi',arrAddBtn:'+ Tambah part',arrAddPh:'Part di luar rencana',
+   kana:'Input Jepang (kana) aktif. Matikan input Jepang (alfanumerik) lalu baca lagi',arrTitle:'Cek kedatangan (pesan → datang)',arrInfo:'Tanggal datang {d} ← tanggal pesan {f}',arrLoading:'Memuat data pesanan…',arrLock:'Bukan hari ini: hanya lihat. Tekan "Baca di hari ini" untuk mengisi',arrFill:'=Rencana',arrPlan:'Rencana',arrAct:'Aktual',arrDiff:'Selisih',arrCum:'Akumulasi bulan ini',arrWhy:'Alasan',arrLeft:'Belum diisi {n}',arrAllDone:'Semua terisi',arrAddBtn:'+ Tambah part',arrAddPh:'Part di luar rencana',
    arrNote:'Angka kecil = rencana (dipesan hari kerja sebelumnya). Isi jumlah kanban yang datang. Hijau=sesuai, merah=kurang, kuning=lebih.',arrFillQ:'Isi kolom kosong Bin {b} sesuai rencana?',why:['','Terlambat','Sebagian','Lebih awal','Salah part','Lainnya']},
  tl:{reload:'I-refresh',viewMsg:'Tingnan lang (opisina) — data mula sa Drive {t}',viewLoading:'Naglo-load mula sa Drive…',viewNone:'Walang data sa Drive',viewErr:'Hindi ma-load: {e}',cloudOk:'☁ Naka-save sa Drive',cloudWait:'☁ Nagse-save…',cloudPend:'☁ Naghihintay {n} araw',cloudNg:'☁ Hindi ma-save sa Drive (uulitin)',
-   arrTitle:'Pagdating (order → dating)',arrInfo:'Petsa ng dating {d} ← petsa ng order {f}',arrLoading:'Naglo-load ng order…',arrLock:'Hindi ngayon: tingnan lang. Pindutin ang "Basahin sa araw na ito"',arrFill:'=Plano',arrPlan:'Plano',arrAct:'Aktwal',arrDiff:'Diperensya',arrCum:'Kabuuang diperensya (buwan)',arrWhy:'Dahilan',arrLeft:'Wala pang laman {n}',arrAllDone:'Kumpleto',arrAddBtn:'+ Idagdag ang part',arrAddPh:'Part na wala sa plano',
+   kana:'Naka-Japanese input (kana). I-off ang Japanese input (alphanumeric) at basahin ulit',arrTitle:'Pagdating (order → dating)',arrInfo:'Petsa ng dating {d} ← petsa ng order {f}',arrLoading:'Naglo-load ng order…',arrLock:'Hindi ngayon: tingnan lang. Pindutin ang "Basahin sa araw na ito"',arrFill:'=Plano',arrPlan:'Plano',arrAct:'Aktwal',arrDiff:'Diperensya',arrCum:'Kabuuang diperensya (buwan)',arrWhy:'Dahilan',arrLeft:'Wala pang laman {n}',arrAllDone:'Kumpleto',arrAddBtn:'+ Idagdag ang part',arrAddPh:'Part na wala sa plano',
    arrNote:'Maliit na numero = plano. Ilagay ang dumating na kanban. Berde=tama, pula=kulang, dilaw=sobra.',arrFillQ:'Punan ang Bin {b} ayon sa plano?',why:['','Huli','Hati','Maaga','Maling part','Iba pa']},
  en:{reload:'Reload',viewMsg:'View only (office) — data from Drive {t}',viewLoading:'Loading from Drive…',viewNone:'No data in Drive for this day',viewErr:'Could not load: {e}',viewNoGas:'Enter the GAS URL and passphrase in settings',cloudOk:'☁ Saved to Drive',cloudWait:'☁ Saving…',cloudPend:'☁ Waiting {n} day(s)',cloudNg:'☁ Cannot save to Drive (retrying)',
    setView:'View only (office PC): no scanning or input, just view Drive data',setHol:'Holidays besides weekends: tap = holiday (red), tap again to undo',holList:'Holidays: {l}',holNone:'No holidays (weekends are off)',arrExtra:'Not planned',calNote:'Green=sent, yellow=not sent (number=kanban). "In"=arrivals entered (red=difference).',
-   arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',arrAddBad:'Invalid part number',
+   kana:'Japanese input (kana) is on. Turn off Japanese input (alphanumeric) and scan again',arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',arrAddBad:'Invalid part number',
    arrNote:'Small number = plan (ordered on the previous work day). Enter the kanban that arrived. Green=OK, red=short, yellow=over. "=Plan" fills the empty cells of that bin.',arrFillQ:'Fill empty cells of Bin {b} with the plan?',why:['','Late','Partial','Early','Wrong part','Other'],arrNone:'No arrivals planned for this day'}
 };
 for (const k in T2) Object.assign(T[k], T2[k]);
@@ -577,12 +577,22 @@ function beep(ok){
 
 /* ---------- 読み取り ---------- */
 const now = () => new Date().toTimeString().slice(0,8);
+/* 2026-12-16j：タブレットの日本語入力が「全角」のとき、リーダーの文字が全角（ＡＢＣ１２３）で届く。
+   Webのページから日本語入力を半角に切りかえることはできないので、届いた文字を半角に直してから読む。
+   「かな」（あいう）で届いたときは元に戻せないので、赤で止めて日本語入力を切るよう知らせる。 */
+function toHalf(s){
+  return String(s).replace(/[\uFF01-\uFF5E]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))   // 全角の英数字・記号 → 半角
+                  .replace(/\u3000/g, ' ')                                                           // 全角の空白 → 半角
+                  .replace(/[ー‐‑–—―−]/g, '-');                                                  // いろいろな横棒 → ハイフン
+}
+const KANA_RE = /[\u3040-\u30FF\u3400-\u9FFF\uFF61-\uFF9F]/;      // ひらがな・カタカナ・漢字・半角カナ
 function onScan(raw){
-  const qr = raw.replace(/[\r\n]+$/,'');
+  const qr = toHalf(raw.replace(/[\r\n]+$/,''));
   const keys = keysBlocked; keysBlocked = [];
   if (!qr.trim()) return;
   if (!canScan()){ beep(false); setAndon('ng', t('pastLock')); return; }   // ポカヨケ：今日ではない日には読まない（記録も変えない）
   if (!data.cur){ ng(t('noBin'), ''); return; }               // ポカヨケ：便を選ぶまで読めない
+  if (KANA_RE.test(qr)){ ng(t('kana'), qr.slice(0,30), qr, keys); return; }   // 日本語入力が「かな」になっている
   const p = extractPart(qr);
   if (!p){ ng(t('bad'), qr.slice(0,30), qr, keys); return; }            // 読めないQRは止めて知らせる
   const dup = data.scans.find(s=>s.q===qr);
@@ -604,8 +614,20 @@ function ng(msg, p, q, keys){
 }
 // テラのリーダー（キーボード入力）：Enterで確定。Enterが来ない設定でも 0.2秒止まれば確定。
 let timer;
+/* 日本語入力が入っていると、文字は「変換中」（下線つき）で入り、Enter はその確定に使われる。
+   変換中に Enter が来たら、確定（compositionend）を待ってから読む。 */
+let composing = false, enterPending = false;
+function fireScan(){ clearTimeout(timer); const b = $('scanBox'), v = b.value; b.value = ''; onScan(v); }
+$('scanBox').addEventListener('compositionstart', () => { composing = true; });
+$('scanBox').addEventListener('compositionend', () => {
+  composing = false;
+  if (enterPending){ enterPending = false; setTimeout(fireScan, 0); }
+});
 $('scanBox').addEventListener('keydown', e => {
-  if (e.key==='Enter'){ e.preventDefault(); clearTimeout(timer); const v=e.target.value; e.target.value=''; onScan(v); }
+  if (e.key==='Enter' || e.keyCode===13){
+    if (e.isComposing || composing){ enterPending = true; return; }   // 変換中：確定を待つ
+    e.preventDefault(); fireScan();
+  }
 });
 /* 2026-12-16：テラのリーダーは、QRの中の目に見えない区切り文字（GS・RS・EOT など）を「Ctrl＋キー」で送る。
    Chrome がそれを「タブの切り替え・新しいタブ（Ctrl+Tab・Ctrl+T など）」と受け取り、誤品照合のタブへ飛んでいた。
@@ -652,7 +674,11 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', () => setTimeout(focusScan, 0));
 $('scanBox').addEventListener('input', e => {
   clearTimeout(timer);
-  timer = setTimeout(()=>{ const v=e.target.value; if (v.length>=60){ e.target.value=''; onScan(v); } }, 200);
+  timer = setTimeout(()=>{
+    const b = e.target; if (b.value.length < 60) return;
+    if (composing){ b.blur(); setTimeout(() => { composing = false; enterPending = false; fireScan(); focusScan(); }, 30); return; }   // 変換中のまま止まった：欄を離れて確定させてから読む
+    fireScan();
+  }, 200);
 });
 // どこを触っても読み取り欄に戻る（設定画面は除く）
 document.addEventListener('click', e => {
@@ -827,7 +853,7 @@ $('arrTable').addEventListener('click', e => {
 });
 $('btnArrAdd').onclick = () => {
   if (!arrEdit()) return;
-  const p = $('arrAdd').value.trim().toUpperCase().replace(/\s+/g,'');
+  const p = toHalf($('arrAdd').value).trim().toUpperCase().replace(/\s+/g,'');
   if (!PART_RE.test(p)){ alert(t('arrAddBad')); return; }
   const a = arrObj(); if (!a.act[p]) a.act[p] = {};
   $('arrAdd').value = ''; renderArr();
