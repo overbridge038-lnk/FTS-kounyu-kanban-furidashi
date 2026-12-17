@@ -81,6 +81,22 @@
   #holdBox .row{margin-top:10px;gap:10px;display:flex;flex-wrap:wrap}
   #holdBox button{font-size:22px;padding:14px 18px;border-radius:10px;border:3px solid #5c4400;background:#fff;font-weight:bold}
   #holdBox button:disabled{opacity:.4}
+  /* リーダーの操作QR（2026-12-17i）：画面のQRをリーダーで読んで、リーダーの設定・転送・件数・消去をする */
+  #readerBox{margin-top:12px;padding:12px;border:3px solid var(--base);border-radius:14px;background:#f7f8fb}
+  #readerBox h3{margin:0 0 4px;font-size:22px}
+  #readerBox .rnote{font-size:17px;color:#444;margin-bottom:8px}
+  .rqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .rq{background:#fff;border:3px solid #c8cdd8;border-radius:12px;padding:10px;text-align:center}
+  .rq b{display:block;font-size:22px;white-space:nowrap}
+  .rq i{display:block;font-style:normal;font-size:15px;color:#555;white-space:nowrap;margin-top:2px}
+  .rq .no{display:inline-block;background:var(--base);color:#fff;border-radius:50%;width:32px;height:32px;line-height:32px;margin-right:6px;font-size:20px}
+  .rq svg{width:180px;height:180px;display:block;margin:8px auto;background:#fff}
+  .rq small{display:block;font-size:16px;color:#444;min-height:2.4em;white-space:pre-line}
+  .rq.off svg{opacity:.08}
+  .rq.go{border-color:var(--ok);background:#e3f6e8}
+  .rq.bad{border-color:var(--ng);background:#fde8e8}
+  .rq.warn{border-color:var(--warn);background:#fff6cc}
+  .rq button{margin-top:6px;font-size:18px;padding:10px 12px;border-radius:10px;border:2px solid #333;background:#fff;font-weight:bold}
   #andon.ng{background:var(--ng);color:#fff;animation:blink .5s 4}
   @keyframes blink{50%{opacity:.35}}
   .big{font-size:40px;font-weight:bold}
@@ -226,7 +242,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-17h <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-17i <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -279,6 +295,8 @@
     <div id="batchBar"></div>
     <div id="andon" data-t="waiting">便を選んで読んでください</div>
     <div id="holdBox"><div id="holdMsg"></div><div class="row"><button id="btnHoldIn"></button><button id="btnHoldDel" data-t="holdDel">保留を消す</button></div></div>
+    <!-- リーダーの操作QR（2026-12-17i） -->
+    <div id="readerBox"><h3 id="rTitle"></h3><div class="rnote" id="rNote"></div><div class="rqs" id="rqs"></div></div>
     <div class="row" style="margin-top:10px;justify-content:space-between">
       <div><span id="curBin"></span>　<span data-t="binCount">この便の枚数</span>：<span class="big" id="binTotal">0</span></div>
       <div><span data-t="dayCount">全便の合計</span>：<span class="big" id="dayTotal">0</span></div>
@@ -382,7 +400,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-17h
+   購入かんばん 便別集計  ver 2026-12-17i
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -390,7 +408,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-17h';
+const VER = '2026-12-17i';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -465,13 +483,19 @@ for (const k in T2) Object.assign(T[k], T2[k]);
 /* 2026-12-17h：蓄積モード（リーダーに読みためて、まとめて転送）の言葉 */
 const T3 = {
  ja:{modeReal:'リアルタイム',modeRealS:'1枚ずつ読む',modeBatch:'蓄積',modeBatchS:'リーダーに読みためて、まとめて転送',
-   realOn:'リアルタイム：1枚ずつ読みます',batchOn:'蓄積：便を選んでから、リーダーの転送ボタンを押してください',
+   realOn:'リアルタイム：下の「リアルタイムにする」のQRをリーダーで読んで、リーダーもリアルタイムにしてください',batchOn:'蓄積：下の①「蓄積にする」のQRをリーダーで読んでから、読みためてください',
    batchReady:'▶ カーソルは読み取り欄にあります　{b}：リーダーから転送してください',batchNoBin:'先に便を選んでください（選ばずに転送すると「保留」になります）',
    batchLost:'✖ カーソルが読み取り欄にありません　→ ここを押す',batchRecv:'受信中… {n}枚　そのまま待ってください',
    batchDone:'{b}便に転送 {n}枚：OK {ok}枚',batchDoneNg:'{b}便に転送 {n}枚：OK {ok}枚・NG {ng}枚（下の「異常の記録」を見てください）',
    holdMsg:'リーダーから受け取った {n}枚を保留しています（{why}）。作業日 {d} の便を選んで入れてください',holdNoBin:'便を選んでいなかった',holdLock:'この日には読めなかった',
    holdIn:'保留の{n}枚を {b} に入れる',holdInNo:'先に便を選ぶ',holdDel:'保留を消す',holdDelQ:'保留の{n}枚を消します。リーダーにデータが残っていなければ、読み直しになります。よろしいですか？',
-   holdInQ:'保留の{n}枚を 作業日 {d} の {b}便に入れます。よろしいですか？',holdNow:'保留 {n}枚：{why}',autoBatch:'まとめて{n}枚届いたので、蓄積の転送として読みました'},
+   holdInQ:'保留の{n}枚を 作業日 {d} の {b}便に入れます。よろしいですか？',holdNow:'保留 {n}枚：{why}',autoBatch:'まとめて{n}枚届いたので、蓄積の転送として読みました',
+   rTitle:'リーダーの操作（画面のQRをリーダーで読む）',rNoteReal:'リーダーが蓄積（ストレージ）のままなら、下のQRを読んでリアルタイムにもどす',rNoteBatch:'①〜④の順に、画面のQRをリーダーで読む（①は読みためる前に1回）',
+   rqReal:'リアルタイムにする',rqRealM:'リアルタイムモード',rqRealS:'読むたびにすぐ送る',rqStore:'蓄積にする',rqStoreM:'ストレージモード',rqStoreS:'読みためる前に1回読む',rqCnt:'件数を見る',rqCntM:'総レコード数',rqUpM:'一括アップロード',rqClrM:'保存コード一括消去',rqCntS:'転送の前に\nリーダーの中の件数を見る',rqCntGot:'リーダーの中：{n}件',
+   rqUp:'転送する',rqUpS:'{b}に入ります',rqUpNoBin:'先に便を選ぶ',rqUpNoFocus:'カーソルがありません\n上の赤い帯を押す',
+   rqClr:'空にする',rqClrWait:'転送のあとに出します',rqClrOk:'✔ 件数一致（{n}件）\n読んで空にする',rqClrNoCnt:'転送 {n}件（件数は未確認）\n次から②を先に読む',
+   rqClrNg:'✖ 件数ちがい（リーダー {r}件・届いた {n}件）\n消さずに、もう一度③で転送',rqClrForce:'件数がちがうけど消す',rqClrForceQ:'リーダーの件数と届いた件数がちがいます。消すと、届かなかった分はかんばんを読み直すことになります。消しますか？',rqClrDone:'消した',
+   cntGot:'リーダーの中：{n}件'},
  id:{modeReal:'Real-time',modeRealS:'baca satu per satu',modeBatch:'Simpan',modeBatchS:'simpan di reader, kirim sekaligus',
    realOn:'Real-time: baca satu per satu',batchOn:'Simpan: pilih pengiriman, lalu tekan tombol kirim di reader',
    batchReady:'▶ Kursor ada di kolom baca　{b}: kirim dari reader',batchNoBin:'Pilih pengiriman dulu (tanpa itu data akan ditahan)',
@@ -479,7 +503,12 @@ const T3 = {
    batchDone:'Bin {b}: diterima {n}: OK {ok}',batchDoneNg:'Bin {b}: diterima {n}: OK {ok}, NG {ng} (lihat catatan error)',
    holdMsg:'{n} lembar dari reader ditahan ({why}). Pilih pengiriman untuk tanggal {d}',holdNoBin:'pengiriman belum dipilih',holdLock:'tanggal ini tidak bisa dibaca',
    holdIn:'Masukkan {n} lembar ke {b}',holdInNo:'Pilih pengiriman dulu',holdDel:'Hapus yang ditahan',holdDelQ:'Hapus {n} lembar yang ditahan?',
-   holdInQ:'Masukkan {n} lembar ke Bin {b} tanggal {d}?',holdNow:'Ditahan {n}: {why}',autoBatch:'{n} lembar datang sekaligus, dibaca sebagai kiriman'},
+   holdInQ:'Masukkan {n} lembar ke Bin {b} tanggal {d}?',holdNow:'Ditahan {n}: {why}',autoBatch:'{n} lembar datang sekaligus, dibaca sebagai kiriman',
+   rTitle:'Operasi reader (baca QR di layar dengan reader)',rNoteReal:'Jika reader masih mode simpan, baca QR ini untuk kembali ke real-time',rNoteBatch:'Baca QR ①〜④ berurutan (① sekali sebelum menyimpan)',
+   rqReal:'Mode real-time',rqRealS:'kirim setiap baca',rqStore:'Mode simpan',rqStoreS:'baca sekali sebelum menyimpan',rqCnt:'Jumlah data',rqCntS:'lihat jumlah di reader (sebelum kirim)',rqCntGot:'Di reader: {n}',
+   rqUp:'Kirim (upload)',rqUpS:'masuk ke {b}',rqUpNoBin:'Pilih pengiriman dulu',rqUpNoFocus:'Kursor tidak di kolom baca (tekan bar merah)',
+   rqClr:'Kosongkan reader',rqClrWait:'muncul setelah kirim',rqClrOk:'✔ Jumlah cocok ({n}). Baca untuk kosongkan',rqClrNoCnt:'Terkirim {n} (jumlah belum dicek)',
+   rqClrNg:'✖ Jumlah beda (reader {r}, diterima {n}). Jangan hapus, kirim ulang',rqClrForce:'Tetap hapus',rqClrForceQ:'Jumlah beda. Tetap hapus?',rqClrDone:'Sudah dihapus',cntGot:'Di reader: {n}'},
  tl:{modeReal:'Real-time',modeRealS:'isa-isa',modeBatch:'Ipon',modeBatchS:'ipunin sa reader, ipadala nang sabay',
    realOn:'Real-time: isa-isang basa',batchOn:'Ipon: pumili ng biyahe, saka pindutin ang send sa reader',
    batchReady:'▶ Nasa reading box ang cursor　{b}: ipadala mula sa reader',batchNoBin:'Pumili muna ng biyahe (kung hindi, itatabi muna)',
@@ -487,15 +516,25 @@ const T3 = {
    batchDone:'Bin {b}: natanggap {n}: OK {ok}',batchDoneNg:'Bin {b}: natanggap {n}: OK {ok}, NG {ng} (tingnan ang error log)',
    holdMsg:'Nakatabi ang {n} mula sa reader ({why}). Pumili ng biyahe para sa {d}',holdNoBin:'walang napiling biyahe',holdLock:'hindi mabasa sa araw na ito',
    holdIn:'Ilagay ang {n} sa {b}',holdInNo:'Pumili muna ng biyahe',holdDel:'Burahin ang nakatabi',holdDelQ:'Burahin ang {n} na nakatabi?',
-   holdInQ:'Ilagay ang {n} sa Bin {b} ng {d}?',holdNow:'Nakatabi {n}: {why}',autoBatch:'{n} ang dumating nang sabay, binasa bilang transfer'},
+   holdInQ:'Ilagay ang {n} sa Bin {b} ng {d}?',holdNow:'Nakatabi {n}: {why}',autoBatch:'{n} ang dumating nang sabay, binasa bilang transfer',
+   rTitle:'Reader (basahin ang QR sa screen)',rNoteReal:'Kung naka-ipon pa ang reader, basahin ito para bumalik sa real-time',rNoteBatch:'Basahin ang ①〜④ nang sunod-sunod (① isang beses bago mag-ipon)',
+   rqReal:'Real-time mode',rqRealS:'padala agad bawat basa',rqStore:'Storage mode',rqStoreS:'basahin isang beses bago mag-ipon',rqCnt:'Bilang ng data',rqCntS:'tingnan ang bilang sa reader (bago ipadala)',rqCntGot:'Nasa reader: {n}',
+   rqUp:'Ipadala (upload)',rqUpS:'papasok sa {b}',rqUpNoBin:'Pumili muna ng biyahe',rqUpNoFocus:'Wala sa reading box ang cursor (pindutin ang pulang bar)',
+   rqClr:'Burahin ang reader',rqClrWait:'lalabas pagkatapos magpadala',rqClrOk:'✔ Tugma ({n}). Basahin para burahin',rqClrNoCnt:'Naipadala {n} (hindi tiningnan ang bilang)',
+   rqClrNg:'✖ Hindi tugma (reader {r}, natanggap {n}). Huwag burahin, ipadala ulit',rqClrForce:'Burahin pa rin',rqClrForceQ:'Hindi tugma ang bilang. Burahin pa rin?',rqClrDone:'Nabura na',cntGot:'Nasa reader: {n}'},
  en:{modeReal:'Real-time',modeRealS:'scan one by one',modeBatch:'Batch',modeBatchS:'store in reader, transfer later',
-   realOn:'Real-time: scan one by one',batchOn:'Batch: select a delivery, then press transfer on the reader',
+   realOn:'Real-time: scan the "Real-time mode" QR below with the reader',batchOn:'Batch: scan QR ① "Storage mode" below with the reader, then store scans',
    batchReady:'▶ Cursor is in the scan box　{b}: transfer from the reader',batchNoBin:'Select a delivery first (otherwise the data is put on hold)',
    batchLost:'✖ Cursor is not in the scan box → tap here',batchRecv:'Receiving… {n}, please wait',
    batchDone:'Bin {b}: received {n}: OK {ok}',batchDoneNg:'Bin {b}: received {n}: OK {ok}, NG {ng} (see the error log)',
    holdMsg:'{n} from the reader are on hold ({why}). Select a delivery for {d}',holdNoBin:'no delivery selected',holdLock:'this day cannot be scanned',
    holdIn:'Put {n} into {b}',holdInNo:'Select a delivery first',holdDel:'Delete held data',holdDelQ:'Delete the {n} held QR codes?',
-   holdInQ:'Put {n} into Bin {b} of {d}?',holdNow:'On hold {n}: {why}',autoBatch:'{n} arrived at once, read as a batch transfer'}
+   holdInQ:'Put {n} into Bin {b} of {d}?',holdNow:'On hold {n}: {why}',autoBatch:'{n} arrived at once, read as a batch transfer',
+   rTitle:'Reader control (scan the QR on screen with the reader)',rNoteReal:'If the reader is still in storage mode, scan this to return to real-time',rNoteBatch:'Scan ① to ④ in order (① once before storing)',
+   rqReal:'Real-time mode',rqRealS:'sends each scan at once',rqStore:'Storage mode',rqStoreS:'scan once before storing',rqCnt:'Total records',rqCntS:'shows the count in the reader (before transfer)',rqCntGot:'In reader: {n}',
+   rqUp:'Transfer (upload)',rqUpS:'goes into {b}',rqUpNoBin:'Select a delivery first',rqUpNoFocus:'Cursor not in the scan box (tap the red bar)',
+   rqClr:'Clear the reader',rqClrWait:'shown after a transfer',rqClrOk:'✔ Count matches ({n}). Scan to clear',rqClrNoCnt:'Transferred {n} (count not checked)',
+   rqClrNg:'✖ Count differs (reader {r}, received {n}). Do not clear; transfer again',rqClrForce:'Clear anyway',rqClrForceQ:'Counts differ. Clear anyway?',rqClrDone:'Cleared',cntGot:'In reader: {n}'}
 };
 for (const k in T3) Object.assign(T[k], T3[k]);
 let lang = localStorage.getItem('kkb_lang') || 'ja';
@@ -883,7 +922,7 @@ function render(){
     const st = (n ? (isSent(b) ? `<span class="st sent">${t('stSent')}</span>` : `<span class="st unsent">${t('stUnsent')}</span>`) : '')
              + (liveB.has(b) ? `<span class="st live">${t('liveBin')}</span>` : '');
     bt.innerHTML = `${st}${b}${t('bin')}<small>${n}</small>`;
-    bt.onclick = () => { if (set.view) return; data.cur=b; saveData(); setAndon('', t('scanHere')); render(); focusScan(true); };
+    bt.onclick = () => { if (set.view) return; if (data.cur !== b){ lastXfer = null; clrForce = false; } data.cur=b; saveData(); setAndon('', t('scanHere')); render(); focusScan(true); };
     binsEl.appendChild(bt);
   }
   $('binTotal').textContent = data.scans.filter(s=>s.b===data.cur).length;
@@ -911,6 +950,7 @@ function render(){
   renderArr();
   renderLive();
   drawBatch();
+  drawReader();
 }
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function setAndon(cls, msg){ const a=$('andon'); a.className=cls; a.textContent=msg; if(cls==='ng'){ void a.offsetWidth; } }
@@ -998,6 +1038,71 @@ function ng(msg, p, q, keys){
    ・転送のときは、カーソルを必ず読み取り欄に置く（外れたら自動で戻す。戻せないときは赤で知らせる）
    ========================================================= */
 const BATCH_MS = 1200;
+/* ---------- リーダーの操作QR（2026-12-17i） ----------
+   テラのリーダーの説明書の設定コード（写真から読み取り、同じ中身のQRをここで作った）。画面に出して、リーダーで読む。
+   リアルタイム %%SpecCode10／ストレージ %%SpecCode11／すべての保存済みコードをアップロード %%SpecCode16／
+   総レコード数 %%SpecCode17／保存済みコードをすべてクリア %%SpecCode18
+   ポカヨケ：
+   ・転送（アップロード）のQRは、便を選び、カーソルが読み取り欄にあるときだけ出す
+   ・クリアのQRは、転送のあとだけ出す。先に「総レコード数」を読んでおけば、リーダーの件数と届いた件数を比べ、
+     ちがうときは赤で止める（出すには「件数がちがうけど消す」を押す）
+   ・クリアのQRは、便を変えた・3分たった・「消した」を押したら隠す（読みためた次のデータを消さないため） */
+const RQR = {"real":[29,"%%SpecCode10","M4 4h7v1h-7zM13 4h1v1h-1zM15 4h1v1h-1zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h2v1h-2zM15 7h1v1h-1zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM15 8h2v1h-2zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h3v1h-3zM16 9h1v1h-1zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM12 11h2v1h-2zM15 11h2v1h-2zM4 12h1v1h-1zM6 12h5v1h-5zM14 12h1v1h-1zM16 12h1v1h-1zM18 12h5v1h-5zM5 13h1v1h-1zM7 13h1v1h-1zM14 13h1v1h-1zM16 13h7v1h-7zM24 13h1v1h-1zM7 14h2v1h-2zM10 14h1v1h-1zM12 14h2v1h-2zM15 14h1v1h-1zM17 14h2v1h-2zM21 14h2v1h-2zM4 15h4v1h-4zM9 15h1v1h-1zM14 15h1v1h-1zM17 15h1v1h-1zM20 15h4v1h-4zM4 16h2v1h-2zM7 16h7v1h-7zM15 16h1v1h-1zM18 16h2v1h-2zM21 16h3v1h-3zM12 17h3v1h-3zM16 17h2v1h-2zM19 17h1v1h-1zM22 17h1v1h-1zM24 17h1v1h-1zM4 18h7v1h-7zM13 18h1v1h-1zM16 18h1v1h-1zM21 18h1v1h-1zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM16 19h2v1h-2zM20 19h3v1h-3zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM12 20h1v1h-1zM16 20h1v1h-1zM18 20h2v1h-2zM21 20h1v1h-1zM23 20h2v1h-2zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM19 21h2v1h-2zM22 21h1v1h-1zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM12 22h1v1h-1zM14 22h1v1h-1zM16 22h2v1h-2zM22 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM13 23h1v1h-1zM15 23h2v1h-2zM21 23h2v1h-2zM4 24h7v1h-7zM12 24h1v1h-1zM16 24h3v1h-3zM23 24h1v1h-1z"],"store":[29,"%%SpecCode11","M4 4h7v1h-7zM13 4h4v1h-4zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM14 5h2v1h-2zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM15 7h2v1h-2zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h3v1h-3zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM12 11h5v1h-5zM4 12h1v1h-1zM6 12h5v1h-5zM13 12h1v1h-1zM16 12h1v1h-1zM18 12h5v1h-5zM5 13h4v1h-4zM13 13h2v1h-2zM16 13h7v1h-7zM24 13h1v1h-1zM5 14h1v1h-1zM7 14h1v1h-1zM10 14h4v1h-4zM15 14h1v1h-1zM17 14h2v1h-2zM21 14h2v1h-2zM7 15h2v1h-2zM13 15h1v1h-1zM17 15h1v1h-1zM20 15h4v1h-4zM4 16h4v1h-4zM10 16h1v1h-1zM12 16h2v1h-2zM15 16h1v1h-1zM18 16h2v1h-2zM21 16h3v1h-3zM12 17h2v1h-2zM16 17h2v1h-2zM19 17h1v1h-1zM22 17h1v1h-1zM24 17h1v1h-1zM4 18h7v1h-7zM13 18h2v1h-2zM16 18h1v1h-1zM21 18h1v1h-1zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h6v1h-6zM20 19h3v1h-3zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM12 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM18 20h2v1h-2zM21 20h1v1h-1zM23 20h2v1h-2zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h2v1h-2zM15 21h1v1h-1zM17 21h1v1h-1zM19 21h2v1h-2zM22 21h1v1h-1zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM12 22h1v1h-1zM16 22h2v1h-2zM22 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM13 23h4v1h-4zM21 23h2v1h-2zM4 24h7v1h-7zM12 24h1v1h-1zM16 24h3v1h-3zM23 24h1v1h-1z"],"up":[29,"%%SpecCode16","M4 4h7v1h-7zM12 4h1v1h-1zM15 4h2v1h-2zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h3v1h-3zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h3v1h-3zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM14 9h3v1h-3zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM15 11h2v1h-2zM4 12h1v1h-1zM7 12h6v1h-6zM16 12h2v1h-2zM20 12h1v1h-1zM22 12h3v1h-3zM4 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM11 13h4v1h-4zM16 13h2v1h-2zM21 13h2v1h-2zM5 14h2v1h-2zM9 14h3v1h-3zM14 14h1v1h-1zM17 14h1v1h-1zM22 14h1v1h-1zM24 14h1v1h-1zM4 15h1v1h-1zM7 15h1v1h-1zM9 15h1v1h-1zM15 15h1v1h-1zM17 15h1v1h-1zM19 15h1v1h-1zM22 15h2v1h-2zM4 16h1v1h-1zM8 16h3v1h-3zM12 16h1v1h-1zM14 16h1v1h-1zM17 16h1v1h-1zM19 16h2v1h-2zM22 16h1v1h-1zM24 16h1v1h-1zM12 17h2v1h-2zM16 17h1v1h-1zM18 17h1v1h-1zM22 17h2v1h-2zM4 18h7v1h-7zM12 18h3v1h-3zM16 18h2v1h-2zM20 18h2v1h-2zM23 18h1v1h-1zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h3v1h-3zM17 19h3v1h-3zM21 19h2v1h-2zM24 19h1v1h-1zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM12 20h3v1h-3zM16 20h1v1h-1zM19 20h1v1h-1zM23 20h1v1h-1zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM17 21h1v1h-1zM21 21h2v1h-2zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM14 22h3v1h-3zM18 22h1v1h-1zM20 22h5v1h-5zM4 23h1v1h-1zM10 23h1v1h-1zM13 23h7v1h-7zM21 23h4v1h-4zM4 24h7v1h-7zM12 24h3v1h-3zM16 24h1v1h-1zM18 24h1v1h-1zM20 24h1v1h-1z"],"cnt":[29,"%%SpecCode17","M4 4h7v1h-7zM12 4h1v1h-1zM14 4h2v1h-2zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h2v1h-2zM15 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM14 7h3v1h-3zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h4v1h-4zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM14 11h3v1h-3zM4 12h1v1h-1zM7 12h8v1h-8zM16 12h2v1h-2zM20 12h1v1h-1zM22 12h3v1h-3zM4 13h1v1h-1zM6 13h4v1h-4zM11 13h2v1h-2zM14 13h1v1h-1zM16 13h2v1h-2zM21 13h2v1h-2zM6 14h1v1h-1zM8 14h3v1h-3zM14 14h1v1h-1zM17 14h1v1h-1zM22 14h1v1h-1zM24 14h1v1h-1zM5 15h4v1h-4zM13 15h3v1h-3zM17 15h1v1h-1zM19 15h1v1h-1zM22 15h2v1h-2zM4 16h1v1h-1zM6 16h1v1h-1zM10 16h3v1h-3zM14 16h1v1h-1zM17 16h1v1h-1zM19 16h2v1h-2zM22 16h1v1h-1zM24 16h1v1h-1zM12 17h3v1h-3zM16 17h1v1h-1zM18 17h1v1h-1zM22 17h2v1h-2zM4 18h7v1h-7zM12 18h2v1h-2zM16 18h2v1h-2zM20 18h2v1h-2zM23 18h1v1h-1zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM15 19h1v1h-1zM17 19h3v1h-3zM21 19h2v1h-2zM24 19h1v1h-1zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM12 20h2v1h-2zM16 20h1v1h-1zM19 20h1v1h-1zM23 20h1v1h-1zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h3v1h-3zM17 21h1v1h-1zM21 21h2v1h-2zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM15 22h2v1h-2zM18 22h1v1h-1zM20 22h5v1h-5zM4 23h1v1h-1zM10 23h1v1h-1zM13 23h1v1h-1zM15 23h5v1h-5zM21 23h4v1h-4zM4 24h7v1h-7zM12 24h3v1h-3zM16 24h1v1h-1zM18 24h1v1h-1zM20 24h1v1h-1z"],"clr":[29,"%%SpecCode18","M4 4h7v1h-7zM12 4h1v1h-1zM14 4h1v1h-1zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h4v1h-4zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h2v1h-2zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h2v1h-2zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h3v1h-3zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM15 9h2v1h-2zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM13 11h1v1h-1zM15 11h2v1h-2zM4 12h1v1h-1zM7 12h6v1h-6zM14 12h1v1h-1zM16 12h2v1h-2zM20 12h1v1h-1zM22 12h3v1h-3zM4 13h4v1h-4zM9 13h1v1h-1zM16 13h2v1h-2zM21 13h2v1h-2zM4 14h7v1h-7zM12 14h1v1h-1zM17 14h1v1h-1zM22 14h1v1h-1zM24 14h1v1h-1zM7 15h2v1h-2zM11 15h1v1h-1zM13 15h3v1h-3zM17 15h1v1h-1zM19 15h1v1h-1zM22 15h2v1h-2zM6 16h1v1h-1zM9 16h2v1h-2zM13 16h1v1h-1zM17 16h1v1h-1zM19 16h2v1h-2zM22 16h1v1h-1zM24 16h1v1h-1zM12 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM18 17h1v1h-1zM22 17h2v1h-2zM4 18h7v1h-7zM12 18h1v1h-1zM14 18h1v1h-1zM16 18h2v1h-2zM20 18h2v1h-2zM23 18h1v1h-1zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h2v1h-2zM16 19h4v1h-4zM21 19h2v1h-2zM24 19h1v1h-1zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM12 20h2v1h-2zM15 20h1v1h-1zM19 20h1v1h-1zM23 20h1v1h-1zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM17 21h1v1h-1zM21 21h2v1h-2zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM14 22h3v1h-3zM18 22h1v1h-1zM20 22h5v1h-5zM4 23h1v1h-1zM10 23h1v1h-1zM13 23h1v1h-1zM15 23h5v1h-5zM21 23h4v1h-4zM4 24h7v1h-7zM12 24h2v1h-2zM16 24h1v1h-1zM18 24h1v1h-1zM20 24h1v1h-1z"]};
+const rqSvg = k => { const [n,,d] = RQR[k]; return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`; };
+let readerCnt = null, lastXfer = null, clrForce = false, lastRq = '';   // リーダーの件数（総レコード数）・最後の転送・件数ちがいでも消す
+// 「総レコード数」を読んだときにリーダーが送る件数（品番の読めない、数字だけの短い文字）
+function countOf(x){
+  const v = toHalf(x).trim();
+  if (v.length > 30 || extractPart(v)) return null;
+  const m = /^[^0-9]{0,16}?(\d{1,5})\s*(件|pcs|PCS)?$/.exec(v);
+  return m ? +m[1] : null;
+}
+function onCount(n){
+  readerCnt = {n, at:Date.now()}; clrForce = false;
+  beep(true); setAndon('ok', t('cntGot',{n})); render();
+}
+// 転送のQRは、カーソルが読み取り欄にあるときだけ出す（ないときは薄くして、赤い帯を押すよう知らせる）
+function drawUp(){
+  const c = $('rq_up'); if (!c) return;
+  const ok = data.cur && canScan() && document.activeElement === $('scanBox');
+  c.classList.toggle('off', !ok); c.classList.toggle('go', !!ok);
+  c.querySelector('small').textContent = ok ? t('rqUpS',{b:data.cur+t('bin')}) : (!data.cur || !canScan() ? t('rqUpNoBin') : t('rqUpNoFocus'));
+}
+function drawReader(){
+  const box = $('readerBox');
+  if (set.view){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  $('rTitle').textContent = t('rTitle');
+  if (!isBatch()){
+    $('rNote').textContent = t('rNoteReal');
+    const html = `<div class="rq"><b>${t('rqReal')}</b><i>${t('rqRealM')}</i>${rqSvg('real')}<small>${t('rqRealS')}</small></div>`;
+    if (html !== lastRq){ $('rqs').innerHTML = html; lastRq = html; }
+    return;
+  }
+  $('rNote').textContent = t('rNoteBatch');
+  const canUp = data.cur && canScan();   // カーソルの有無は drawUp() で（押したボタンが消えないよう、ここでは作り直さない）
+  // 最後の転送が3分より前なら、クリアは隠す
+  if (lastXfer && Date.now() - lastXfer.at > 180000) lastXfer = null;
+  const cntNew = readerCnt && (!lastXfer || readerCnt.at < lastXfer.at) ? readerCnt : null;
+  let clrCls = 'off', clrMsg = t('rqClrWait'), clrBtn = '';
+  if (lastXfer){
+    if (!readerCnt || readerCnt.at > lastXfer.at){ clrCls = 'warn'; clrMsg = t('rqClrNoCnt',{n:lastXfer.n}); }
+    else if (readerCnt.n === lastXfer.n){ clrCls = 'go'; clrMsg = t('rqClrOk',{n:lastXfer.n}); }
+    else if (clrForce){ clrCls = 'warn'; clrMsg = t('rqClrNg',{r:readerCnt.n, n:lastXfer.n}); }
+    else { clrCls = 'bad off'; clrMsg = t('rqClrNg',{r:readerCnt.n, n:lastXfer.n}); clrBtn = `<button id="btnClrForce">${t('rqClrForce')}</button>`; }
+    clrBtn += `<button id="btnClrDone">${t('rqClrDone')}</button>`;
+  }
+  const card = (no, k, title, msg, cls, extra='') => `<div class="rq ${cls}" id="rq_${k}"><b><span class="no">${no}</span>${title}</b><i>${t(title === t('rqStore') ? 'rqStoreM' : title === t('rqCnt') ? 'rqCntM' : title === t('rqUp') ? 'rqUpM' : 'rqClrM')}</i>${rqSvg(k)}<small>${msg}</small>${extra}</div>`;
+  const html =
+    card(1, 'store', t('rqStore'), t('rqStoreS'), '') +
+    card(2, 'cnt', t('rqCnt'), cntNew ? t('rqCntGot',{n:cntNew.n}) : t('rqCntS'), cntNew ? 'go' : '') +
+    card(3, 'up', t('rqUp'), canUp ? t('rqUpS',{b:data.cur+t('bin')}) : t('rqUpNoBin'), canUp ? 'go' : 'off') +
+    card(4, 'clr', t('rqClr'), clrMsg, clrCls, clrBtn);
+  if (html !== lastRq){ $('rqs').innerHTML = html; lastRq = html; }
+  drawUp();
+  const f = $('btnClrForce'); if (f) f.onclick = () => { if (confirm(t('rqClrForceQ'))){ clrForce = true; render(); } };
+  const d = $('btnClrDone'); if (d) d.onclick = () => { lastXfer = null; readerCnt = null; clrForce = false; render(); focusScan(); };
+}
 const KEY_HOLD = 'kkb_hold_v1';
 let hold = JSON.parse(localStorage.getItem(KEY_HOLD)||'null') || {q:[], why:''};
 const saveHold = () => localStorage.setItem(KEY_HOLD, JSON.stringify(hold));
@@ -1011,7 +1116,11 @@ function splitQr(v, pos){
   return out.flatMap(x => x.split(/(?=\[\)>)/)).map(x => x.replace(/[\r\n]/g,'')).filter(x => x.trim());
 }
 function batchIn(list){
+  // 「総レコード数」の件数が混じっていたら、件数として受け取る（かんばんには数えない）
+  const cnts = list.filter(x => countOf(x) !== null);
+  if (cnts.length){ list = list.filter(x => countOf(x) === null); onCount(countOf(cnts[cnts.length-1])); }
   if (!list.length) return;
+  lastXfer = {n:list.length, at:Date.now()}; clrForce = false;
   const keysAll = keysBlocked; keysBlocked = [];
   if (!data.cur || !canScan()){                        // ポカヨケ：便を選んでいない・この日に読めない → 捨てずに保留
     hold.q = hold.q.concat(list); hold.why = !data.cur ? 'holdNoBin' : 'holdLock'; saveHold();
@@ -1072,14 +1181,14 @@ $('btnHoldDel').onclick = () => {
   if (!confirm(t('holdDelQ',{n:hold.q.length}))) return;
   hold = {q:[], why:''}; saveHold(); render(); focusScan();
 };
-$('scanBox').addEventListener('focus', () => drawBatch());
+$('scanBox').addEventListener('focus', () => { drawBatch(); drawUp(); });
 $('scanBox').addEventListener('blur', () => {
-  drawBatch();
+  drawBatch(); drawUp();
   // 蓄積モードでは、ほかの入力欄・設定の画面でなければ、すぐ読み取り欄へ戻す
   if (isBatch()) setTimeout(() => { if (!modalOpen() && !editingOther() && !document.hidden) focusScan(); drawBatch(); }, 0);
 });
 // 念のため0.7秒ごとにも確かめる（タップ・スクロール・ほかの画面から戻ったときなど）
-setInterval(() => { if (isBatch() && !document.hidden && !modalOpen() && !editingOther() && document.activeElement !== $('scanBox')) focusScan(); drawBatch(); }, 700);
+setInterval(() => { if (isBatch() && !document.hidden && !modalOpen() && !editingOther() && document.activeElement !== $('scanBox')) focusScan(); drawBatch(); drawUp(); if (lastXfer && Date.now() - lastXfer.at > 180000) drawReader(); }, 700);
 // 読み取り欄の外に文字が来たら、その文字から読み取り欄へ入れる（ほかの入力欄に入れているときは除く）
 window.addEventListener('keydown', e => {
   if (!isBatch() || modalOpen() || editingOther()) return;
@@ -1107,6 +1216,7 @@ function fireScan(){
      Enter で切った全部が、それぞれ品番の読めるQRなら、何枚かが一気に届いた（＝転送）として1枚ずつ読む。
      （1枚のQRのとちゅうに Enter が来ただけなら、切った片方は品番が読めないので、今までどおり1枚につなげる） */
   const parts = splitQr(v, pos);
+  if (parts.length === 1 && countOf(parts[0]) !== null){ onCount(countOf(parts[0])); return; }   // 「総レコード数」の件数
   if (parts.length >= 2 && parts.every(x => extractPart(toHalf(x)))){ batchIn(parts); if (!/^(ng)$/.test($('andon').className)) setAndon('ok', $('andon').textContent + '　' + t('autoBatch',{n:parts.length})); return; }
   for (const p of pos.slice().sort((x,y)=>y-x)) if (p > 0 && p < v.length) v = v.slice(0,p) + ' ' + v.slice(p);
   onScan(v);
