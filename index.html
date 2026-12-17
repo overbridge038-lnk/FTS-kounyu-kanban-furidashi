@@ -137,7 +137,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-17b <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-17c <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -253,7 +253,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-17b
+   購入かんばん 便別集計  ver 2026-12-17c
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -261,7 +261,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-17b';
+const VER = '2026-12-17c';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -272,16 +272,22 @@ const KEY_SET  = 'kkb_set_v1';
    ・枝番：品番のあとの「K数字Z」の数字（1けたも2けたもある：K2Z・K15Z）。
    ・オーダー：その「Z」のあとの数字13けたの次の4文字（例 G215・T970・U031）。
    QRの長さや品番の長さで位置が変わるので、文字の並びで探す（決まった位置では読まない）。 */
-const PART_RE = /^[A-Z0-9][A-Z0-9-]{3,19}$/;
+const PART_RE = /^[A-Z0-9][A-Z0-9-]{3,24}$/;
 function qrBody(qr){ return String(qr).replace(/[\r\n]/g,'').replace(/[\u0000-\u001F\u007F]/g,' '); }   // 目に見えない区切り文字は空白として読む
 function partPos(s){                 // 品番の場所 {p, end}（end は「Q」の位置）
   let m = /P([ A-Z0-9-]{12})Q\d/.exec(s);                 // ふつう：12文字の欄
   if (m && PART_RE.test(m[1].trim())) return {p:m[1].trim(), end:m.index+13};
+  // 2026-12-17c：品番が12文字より長いかんばん（例 …020P 030PG92J5-30060-00Q1…）。「空白＋3文字＋P」のあとが品番
+  m = / [A-Z0-9]{3}P *([A-Z0-9][A-Z0-9-]{3,24})Q\d/.exec(s);
+  if (m && PART_RE.test(m[1])) return {p:m[1], end:m.index+m[0].length-2};
   m = /\dP ?([A-Z0-9][A-Z0-9-]{3,19})Q\d/.exec(s);         // 予備：欄の幅がちがう仕入先
   if (m) return {p:m[1], end:m.index+m[0].length-2};
   return null;
 }
-function extractPart(qr){ const r = partPos(qrBody(qr)); return r ? r.p : ''; }
+// 2026-12-17c：かんばんの表示品番に合わせる。「5けた-5けた-00」の品番は最後の「-00」を取る（例 G92J5-30090-00 → G92J5-30090）。
+// 「-01」など00以外は別の品番かもしれないので、そのまま残す。
+const showPart = p => p.replace(/^([A-Z0-9]{5}-[A-Z0-9]{5})-00$/, '$1');
+function extractPart(qr){ const r = partPos(qrBody(qr)); return r ? showPart(r.p) : ''; }
 function tailAfterPart(qr){ const s = qrBody(qr), r = partPos(s); return r ? s.slice(r.end) : ''; }
 function extractEda(qr){ const m = /K(\d{1,3})Z/.exec(tailAfterPart(qr)); return m ? String(+m[1]) : ''; }
 function extractOrder(qr){ const m = /K\d{1,3}Z\d{13}([A-Z0-9]{4})/.exec(tailAfterPart(qr)); return m ? m[1] : ''; }
@@ -429,7 +435,7 @@ const dbDel = date => dbDo('readwrite', st => st.delete(date), () => localStorag
 const dbKeys = () => dbDo('readonly', st => st.getAllKeys(), () => Object.keys(localStorage).filter(k=>k.startsWith('kkb_day_')).map(k=>k.slice(8))).then(x => x||[]);
 function fixDay(d){                     // 古い形のデータを今の形にそろえる
   if (!d.sent) d.sent = {}; if (!d.ng) d.ng = []; if (!d.scans) d.scans = []; if (!d.del) d.del = [];
-  for (const x of d.scans) if (x.q){ x.e = extractEda(x.q); x.o = extractOrder(x.q); }
+  for (const x of d.scans) if (x.q){ x.p = extractPart(x.q) || x.p; x.e = extractEda(x.q);   /* 2026-12-17c：品番も読み直す（長い品番を誤って読んでいた分を直す） */ x.o = extractOrder(x.q); }
   return d;
 }
 function saveData(){
