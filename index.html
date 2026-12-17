@@ -284,9 +284,9 @@ function partPos(s){                 // 品番の場所 {p, end}（end は「Q�
   if (m) return {p:m[1], end:m.index+m[0].length-2};
   return null;
 }
-// 2026-12-17c：かんばんの表示品番に合わせる。「5けた-5けた-00」の品番は最後の「-00」を取る（例 G92J5-30090-00 → G92J5-30090）。
-// 「-01」など00以外は別の品番かもしれないので、そのまま残す。
-const showPart = p => p.replace(/^([A-Z0-9]{5}-[A-Z0-9]{5})-00$/, '$1');
+// 2026-12-17c：かんばんの表示品番に合わせる。「5けた-5けた-○○」の品番は、うしろを取って「5けた-5けた」で出す
+// （例 G92J5-30090-00 → G92J5-30090、G92J5-30090-01 → G92J5-30090）。品番の登録はいらない（読んだQRからこの決まりで出す）。
+const showPart = p => p.replace(/^([A-Z0-9]{5}-[A-Z0-9]{5})-[A-Z0-9]{1,3}$/, '$1');
 function extractPart(qr){ const r = partPos(qrBody(qr)); return r ? showPart(r.p) : ''; }
 function tailAfterPart(qr){ const s = qrBody(qr), r = partPos(s); return r ? s.slice(r.end) : ''; }
 function extractEda(qr){ const m = /K(\d{1,3})Z/.exec(tailAfterPart(qr)); return m ? String(+m[1]) : ''; }
