@@ -136,6 +136,23 @@
   /* 入荷確認（2026-12-16h） */
   #arrCard{border-top:8px solid #1f5fd0}
   #arrCard h2{margin:0 0 6px;font-size:26px}
+  /* 入荷確認のカレンダー（2026-12-17f） */
+  #acBox{margin:4px 0 10px;padding:8px;border:2px solid var(--line);border-radius:12px;background:#fafbfd;max-width:560px}
+  #acBox .calHead{margin-bottom:6px}
+  #acBox .calHead b{font-size:20px}
+  #acBox .calHead button{width:56px;height:46px;font-size:22px}
+  .acal{gap:4px}
+  .acal button{min-height:50px;font-size:17px}
+  .acal button small{font-size:14px;min-height:17px}
+  .acal button.eq small{background:var(--ok);color:#fff}
+  .acal button.df small{background:var(--ng);color:#fff}
+  .acal button.wait small{background:#d5dae3;color:#333}
+  .acal button.plan small{background:#dfe8ff;color:#1f3a7a}
+  .acal button.off{opacity:.35}
+  .acal button.sel{background:var(--base);color:#fff}
+  #acBack{display:none;margin:6px 0 0;font-size:17px;padding:8px 12px;border-radius:10px;border:2px solid var(--base);background:#fff;font-weight:bold}
+  #acBack.show{display:inline-block}
+  #acNote{font-size:13px;color:#555;margin:6px 0 0}
   #arrInfo{font-size:18px;margin-bottom:8px;line-height:1.6}
   #arrInfo .dt{font-size:22px;font-weight:bold}
   #arrTable th{white-space:nowrap}
@@ -158,7 +175,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-17e <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-17f <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -231,6 +248,12 @@
   <!-- 入荷確認（2026-12-16h）：前の稼働日の振出し＝この日の入荷予定。実際の入荷枚数を手で入れる -->
   <div class="card" id="arrCard">
     <h2 data-t="arrTitle">入荷確認（振出し → 入荷）</h2>
+    <div id="acBox">
+      <div class="calHead"><button id="acPrev">◀</button><b id="acTitle"></b><button id="acNext">▶</button></div>
+      <div class="cal acal" id="acGrid"></div>
+      <button id="acBack"></button>
+      <p id="acNote" data-t="acNote"></p>
+    </div>
     <div id="arrInfo"></div>
     <div style="overflow:auto"><table id="arrTable"></table></div>
     <div class="row noView" id="arrTools" style="margin-top:10px">
@@ -283,7 +306,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-17e
+   購入かんばん 便別集計  ver 2026-12-17f
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -291,7 +314,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-17e';
+const VER = '2026-12-17f';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -350,7 +373,7 @@ const T2 = {
    kana:'日本語入力（かな）になっています。読めません。タブレットの日本語入力を切って（半角／英数）、もう一度読んでください',arrTitle:'入荷確認（振出し → 入荷）',arrInfo:'入荷日 {d} ← 振出し日 {f}（前の稼働日の同じ便）',arrLoading:'振出しのデータを読み込み中…',arrNoPlan:'振出し日 {f} のデータが見つかりません（予定0として表示）',arrErr:'振出しのデータを読み込めませんでした：{e}',
    arrLock:'今日ではない日は見るだけです。入力するときは上の「この日に読む」を押してください',arrFill:'＝予定',arrPlan:'予定',arrAct:'実績',arrDiff:'差',arrCum:'今月の差の累計',arrWhy:'理由',arrLeft:'未入力 {n}マス',arrAllDone:'全部入力済み',
    arrAddPh:'予定にない品番',arrAddBtn:'＋ 品番を追加',arrAddBad:'品番の形がちがいます',arrNote:'各マスの上の小さい数字＝予定（前の稼働日に振出した枚数）。下の欄に実際に入荷した枚数を入れる。緑＝予定どおり・赤＝足りない・黄＝多い。「＝予定」でその便の空欄を予定どおりにできる。',
-   arrFillQ:'{b}便の空欄を、予定どおりの枚数で埋めますか？',why:['','遅れ','分納','前倒し','誤品','その他'],arrNone:'この日の入荷予定はありません'},
+   arrFillQ:'{b}便の空欄を、予定どおりの枚数で埋めますか？',acBack:'作業日（{d}）の入荷にもどす',acNote:'数字＝その日の入荷予定の枚数（前の稼働日の振出し）。緑＝入力済み・予定どおり／赤＝入力済み・差あり／灰＝まだ入力していない／青＝これから入荷。日を押すと、その日の入荷確認を出す（上の作業日は変わらない）',arrLockOther:'過去の日なので見るだけです。入力するときは、上の作業日をその日にして「この日に読む」を押してください',why:['','遅れ','分納','前倒し','誤品','その他'],arrNone:'この日の入荷予定はありません'},
  id:{reload:'Muat ulang',viewMsg:'Hanya lihat (kantor) — data dari Drive {t}',viewLoading:'Memuat dari Drive…',viewNone:'Tidak ada data di Drive untuk hari ini',viewErr:'Gagal memuat: {e}',cloudOk:'☁ Tersimpan di Drive',cloudWait:'☁ Menyimpan…',cloudPend:'☁ Menunggu {n} hari',cloudNg:'☁ Gagal simpan ke Drive (dicoba lagi otomatis)',
    kana:'Input Jepang (kana) aktif. Matikan input Jepang (alfanumerik) lalu baca lagi',arrTitle:'Cek kedatangan (pesan → datang)',arrInfo:'Tanggal datang {d} ← tanggal pesan {f}',arrLoading:'Memuat data pesanan…',arrLock:'Bukan hari ini: hanya lihat. Tekan "Baca di hari ini" untuk mengisi',arrFill:'=Rencana',arrPlan:'Rencana',arrAct:'Aktual',arrDiff:'Selisih',arrCum:'Akumulasi bulan ini',arrWhy:'Alasan',arrLeft:'Belum diisi {n}',arrAllDone:'Semua terisi',arrAddBtn:'+ Tambah part',arrAddPh:'Part di luar rencana',
    arrNote:'Angka kecil = rencana (dipesan hari kerja sebelumnya). Isi jumlah kanban yang datang. Hijau=sesuai, merah=kurang, kuning=lebih.',arrFillQ:'Isi kolom kosong Bin {b} sesuai rencana?',why:['','Terlambat','Sebagian','Lebih awal','Salah part','Lainnya']},
@@ -359,7 +382,7 @@ const T2 = {
    arrNote:'Maliit na numero = plano. Ilagay ang dumating na kanban. Berde=tama, pula=kulang, dilaw=sobra.',arrFillQ:'Punan ang Bin {b} ayon sa plano?',why:['','Huli','Hati','Maaga','Maling part','Iba pa']},
  en:{reload:'Reload',viewMsg:'View only (office) — data from Drive {t}',viewLoading:'Loading from Drive…',viewNone:'No data in Drive for this day',viewErr:'Could not load: {e}',viewNoGas:'Enter the GAS URL and passphrase in settings',liveTitle:'Floor status',liveAt:'updated {t} (every 5 s)',liveNone:'No scans yet today or next work day ({d})',liveTh:['Device','Work day','Bin','In this bin','Last scan','Status',''],liveOn:'Scanning',liveIdle:'Stopped ({m} min ago)',liveOff:'Not scanning',liveDone:'Bin {b} sent',liveToday:'Today',liveDay:'for {d}',liveSee:'Show this day',liveRecentT:'Latest kanban (newest first)',liveRTh:['Time','Work day','Bin','Part No.','Device'],liveNgT:'Errors (last 30 min)',liveBin:'Scanning',viewOld:'GAS does not match this version (GAS ver: {v}). Redeploy GAS ver 2026-12-17b or check the GAS URL',viewBadJson:'Cannot read the GAS reply. Check that the deployment is open to anyone and the URL ends with /exec',cloudOk:'☁ Saved to Drive',cloudWait:'☁ Saving…',cloudPend:'☁ Waiting {n} day(s)',cloudNg:'☁ Cannot save to Drive (retrying)',
    setView:'View only (office PC): no scanning or input, just view Drive data',setHol:'Holidays besides weekends: tap = holiday (red), tap again to undo',holList:'Holidays: {l}',holNone:'No holidays (weekends are off)',arrExtra:'Not planned',calNote:'Green=sent, yellow=not sent (number=kanban). "In"=arrivals entered (red=difference).',
-   kana:'Japanese input (kana) is on. Turn off Japanese input (alphanumeric) and scan again',arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',arrAddBad:'Invalid part number',
+   kana:'Japanese input (kana) is on. Turn off Japanese input (alphanumeric) and scan again',arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',acBack:'Back to arrivals of the work day ({d})',acNote:'Number = planned kanban (ordered on the previous work day). Green=entered, as planned / red=entered, different / gray=not entered / blue=coming. Tap a day to show its arrival check (the work day above does not change)',arrLockOther:'Past day: view only. To enter, set the work day above to that day and press "Scan on this day"',arrAddBad:'Invalid part number',
    arrNote:'Small number = plan (ordered on the previous work day). Enter the kanban that arrived. Green=OK, red=short, yellow=over. "=Plan" fills the empty cells of that bin.',arrFillQ:'Fill empty cells of Bin {b} with the plan?',why:['','Late','Partial','Early','Wrong part','Other'],arrNone:'No arrivals planned for this day'}
 };
 for (const k in T2) Object.assign(T[k], T2[k]);
@@ -534,6 +557,7 @@ async function applyRemote(remote, ver){
     const loc = await dbGet(d); const m = fixDay(mergeDay(loc || {}, remote)); m.cur = loc ? loc.cur : 0;
     if (hasContent(m)){ dbPut(m); dayIdx[d] = daySum(m); localStorage.setItem(KEY_DAYS, JSON.stringify(dayIdx)); }
     if (daySig(m) !== rs) markPend(d);
+    if (arrDay && arrDate === d && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#arrTable'))){ arrDay = m; loadPlan(); }   // 入荷確認で見ている日
     return;
   }
   const before = daySig(data), mine = data.scans.filter(s => s.by === set.tid);
@@ -555,6 +579,11 @@ async function pullNow(){
   try{
     const j = await gasCall({action:'get', date:d, since:lastVer[d] || ''});
     if (data.date === d && !pend[d] && !j.same){ if (j.day) await applyRemote(j.day, j.ver); else if (j.ver) lastVer[d] = j.ver; }
+    const a = arrDate;                                 // 入荷確認で別の日を見ているときは、その日も取りこむ（2026-12-17f）
+    if (a && a !== data.date && !pend[a]){
+      const k = await gasCall({action:'get', date:a, since:lastVer[a] || ''});
+      if (arrDate === a && !pend[a] && !k.same){ if (k.day) await applyRemote(k.day, k.ver); else if (k.ver) lastVer[a] = k.ver; }
+    }
   }catch(e){}
   pulling = false;
 }
@@ -585,6 +614,7 @@ const canScan = () => !set.view && (isToday() || isNextWork() || unlockDate === 
 let openTok = 0, viewAt = '', viewErr = '';
 async function openDay(d, quiet){                      // その日のデータを開く（消さない）
   saveData();
+  arrDate = ''; arrDay = null; acYM = null; ++arrTok;   // 作業日を変えたら、入荷確認も作業日の分にもどす
   const tok = ++openTok;
   let got = set.view ? null : await dbGet(d);
   // タブレットに無い日でもドライブにあれば読む（3か月より前・別のタブレットで読んだ日）。事務所はいつもドライブから読む
@@ -609,7 +639,7 @@ async function openDay(d, quiet){                      // その日のデータ�
    5秒ごとに、今日・翌稼働日・表示中の日の版（ver）をGASに聞き、変わっていたら中身をもらう（変わっていなければ中身は来ないので軽い）。
    読取データの「端末」「時刻」から、どの端末が何便を読んでいるか・止まっているかを出す。 */
 const LIVE_MIN = 3, LIVE_NG_MIN = 30;                  // 3分以内に読んだ＝読み取り中。異常は30分以内を赤で出す
-let viewVer = {}, viewCache = {}, livePolling = false, liveSeen = null;
+let viewVer = {}, viewCache = {}, livePolling = false, liveSeen = null, liveN = 0;
 const liveDays = () => [...new Set([today(), nextWork(today()), data.date])];
 function liveBins(d){                                  // その日に、3分以内に読まれた便
   const lim = Date.now() - LIVE_MIN*60000, o = new Set();
@@ -627,12 +657,16 @@ async function livePoll(){
   if (!set.view || !set.gas || livePolling || document.hidden || document.querySelector('.modal.show')) return;
   livePolling = true;
   try{
-    for (const d of liveDays()){
+    let arrCh = false;
+    for (const d of new Set([...liveDays(), arrDate].filter(Boolean))){
       const j = await gasCall({action:'get', date:d, since: d in viewVer ? viewVer[d] : ''});
       if (j.same) continue;
       viewVer[d] = j.ver || ''; viewCache[d] = j.day ? fixDay(j.day) : null;
       if (d === data.date) data = viewCache[d] || newDay(d);
+      if (d === arrDate && arrDay){ arrDay = viewCache[d] || newDay(d); arrCh = true; }
     }
+    if (arrCh) loadPlan();
+    if (++liveN % 12 === 0) await loadCloudIdx();      // 1分ごとにカレンダーの一覧も読み直す
     viewErr = viewCache[data.date] ? '' : 'none';
     viewAt = new Date().toTimeString().slice(0,8);
   }catch(e){ viewErr = await viewErrText(e); }
@@ -957,22 +991,76 @@ let plan = {date:'', from:'', rows:new Map(), loading:false, err:'', found:false
 let planTok = 0;
 const planObj = rows => { const o = {}; for (const [p,a] of rows){ o[p] = {}; a.forEach((n,b) => { if (n) o[p][b] = n; }); } return o; };
 const planRows = o => { const m = new Map(); for (const p in o||{}){ const a = []; for (const b in o[p]) a[+b] = o[p][b]; m.set(p, a); } return m; };
+/* 2026-12-17f：入荷確認のカレンダー。入荷確認の欄だけ別の日（明日以降など）に切り替えられる。上の作業日（読み取り）は変わらない。
+   arrDate が空＝作業日と同じ日。別の日のときは、その日のデータ（arrDay）を読んで、入荷確認の部分だけ書きかえて保存する。 */
+let arrDate = '', arrDay = null, arrTok = 0, acYM = null;
+const AD = () => arrDate && arrDate !== data.date && arrDay ? arrDay : data;
+const arrCanEdit = () => { const ad = AD(); return ad.date >= today() || (ad === data && canScan()); };   // 今日・これからの日は入力できる
+async function selectArrDate(d){
+  const tok = ++arrTok;
+  if (!d || d === data.date){ arrDate = ''; arrDay = null; acYM = null; loadPlan(); return; }
+  arrDate = d; arrDay = newDay(d);
+  plan = {date:d, from:prevWork(d), rows:new Map(), loading:true, err:'', found:false}; renderArr();
+  let got = null;
+  try{
+    if (!set.view) got = await dbGet(d);
+    if (!got && set.view && viewCache[d] !== undefined) got = viewCache[d];
+    else if (!got && set.gas){ const j = await gasCall({action:'get', date:d}); got = j.day || null;
+      if (set.view){ viewVer[d] = j.ver || ''; viewCache[d] = got ? fixDay(got) : null; } }
+  }catch(e){}
+  if (tok !== arrTok || arrDate !== d) return;
+  arrDay = fixDay(got || newDay(d));
+  loadPlan();
+}
+function saveArr(){                                    // 入荷確認を変えたときの保存（作業日と別の日なら、その日のデータに入れる）
+  const ad = AD(); if (ad === data){ saveData(); return; }
+  if (set.view) return;
+  ad.arrTs = Date.now();
+  if (hasContent(ad)){ dayIdx[ad.date] = daySum(ad); dbPut(ad); localStorage.setItem(KEY_DAYS, JSON.stringify(dayIdx)); }
+  markPend(ad.date);
+}
+function drawArrCal(){
+  const ad = AD();
+  if (!acYM){ const x = new Date(ad.date+'T00:00:00'); acYM = [x.getFullYear(), x.getMonth()]; }
+  const [y,m] = acYM, first = new Date(y, m, 1), days = new Date(y, m+1, 0).getDate(), wk = t('week'), td = today(), hol = holSet();
+  $('acTitle').textContent = lang==='ja' ? `${y}年${m+1}月` : `${y}-${String(m+1).padStart(2,'0')}`;
+  const idx = Object.assign({}, cloudIdx, set.view ? {} : dayIdx);
+  if (set.view) for (const d in viewCache) if (viewCache[d]) idx[d] = daySum(viewCache[d]);
+  idx[data.date] = daySum(data); if (ad !== data) idx[ad.date] = daySum(ad);
+  let h = ''; for (let i=0;i<7;i++) h += `<div class="wd ${i===0?'sun':i===6?'sat':''}">${wk[i]}</div>`;
+  for (let i=0;i<first.getDay();i++) h += '<div></div>';
+  for (let d=1; d<=days; d++){
+    const ds = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, w = new Date(ds+'T00:00:00').getDay();
+    const off = w===0 || w===6 || hol.has(ds);
+    const pn = off ? 0 : ((idx[prevWork(ds)] || {}).n || 0), x = idx[ds];
+    const st = off ? 'off' : x && x.a ? (x.df && Object.keys(x.df).length ? 'df' : 'eq') : pn ? (ds <= td ? 'wait' : 'plan') : '';
+    h += `<button class="${st} ${ds===td?'today':''} ${ds===ad.date?'sel':''}" data-ad="${ds}" ${off?'disabled':''}>${d}<small>${pn||''}</small></button>`;
+  }
+  $('acGrid').innerHTML = h;
+  const bk = $('acBack'); bk.className = ad !== data ? 'show' : ''; bk.textContent = t('acBack', {d:dLabel(data.date)});
+}
+$('acGrid').onclick = e => { const b = e.target.closest('button[data-ad]'); if (b && !b.disabled) selectArrDate(b.dataset.ad); };
+$('acPrev').onclick = () => { acYM = acYM[1] ? [acYM[0], acYM[1]-1] : [acYM[0]-1, 11]; drawArrCal(); };
+$('acNext').onclick = () => { acYM = acYM[1]<11 ? [acYM[0], acYM[1]+1] : [acYM[0]+1, 0]; drawArrCal(); };
+$('acBack').onclick = () => selectArrDate('');
 async function loadPlan(){
-  const forDate = data.date, from = (data.arr && data.arr.from) || prevWork(forDate), tok = ++planTok;
+  const ad = AD(), forDate = ad.date, from = (ad.arr && ad.arr.from) || prevWork(forDate), tok = ++planTok;
   // 事務所：入荷を入力した日は、そのとき保存した予定をそのまま使う（休日の設定のちがいで予定がずれない）
-  if (set.view && data.arr && data.arr.plan){ plan = {date:forDate, from, rows:planRows(data.arr.plan), loading:false, err:'', found:true}; renderArr(); return; }
+  if (set.view && ad.arr && ad.arr.plan){ plan = {date:forDate, from, rows:planRows(ad.arr.plan), loading:false, err:'', found:true}; renderArr(); return; }
   plan = {date:forDate, from, rows:new Map(), loading:true, err:'', found:false}; renderArr();
   let day = null, err = '';
   try{
-    if (!set.view) day = await dbGet(from);
-    if (!day && set.gas){ const j = await gasCall({action:'get', date:from}); day = j.day || null; }
+    if (from === data.date) day = data;                 // 振出し日＝今の作業日（明日の入荷を見ているとき）
+    else if (set.view && viewCache[from]) day = viewCache[from];
+    else if (!set.view) day = await dbGet(from);
+    if (!day && set.gas && from !== data.date){ const j = await gasCall({action:'get', date:from}); day = j.day || null; }
   }catch(e){ err = e.message || 'NG'; }
-  if (tok !== planTok) return;
+  if (tok !== planTok || AD().date !== forDate) return;
   plan = {date:forDate, from, rows:pileOf(day && day.scans), loading:false, err, found:!!day};
   // 入力済みの日は、予定の控え（data.arr.plan）を今の振出しにそろえる（振出しの取り消しなどで変わったとき）
-  if (!set.view && !err && data.arr && arrCells(data)){
+  if (!set.view && !err && ad.arr && arrCells(ad)){
     const po = planObj(plan.rows);
-    if (JSON.stringify(po) !== JSON.stringify(data.arr.plan||{})){ data.arr.plan = po; data.arr.df = arrDf(); saveData(); }
+    if (JSON.stringify(po) !== JSON.stringify(ad.arr.plan||{})){ ad.arr.plan = po; ad.arr.df = arrDf(); saveArr(); }
   }
   renderArr();
 }
@@ -989,32 +1077,35 @@ function arrListOf(d){
   }
   return out;
 }
-const arrEdit = () => !set.view && canScan() && !plan.loading;
+const arrEdit = () => !set.view && arrCanEdit() && !plan.loading;
 const whyList = () => T[lang].why || T.ja.why;
 function arrRows(){                                     // 表に出す品番（予定 ∪ 入力あり）
-  const act = (data.arr && data.arr.act) || {};
+  const ad = AD(), act = (ad.arr && ad.arr.act) || {};
   return [...new Set([...plan.rows.keys(), ...Object.keys(act)])].sort((a,b)=>a.localeCompare(b));
 }
 function arrDf(){                                       // 品番ごとの差（入力したマスだけ：入荷−予定）
-  const act = (data.arr && data.arr.act) || {}, df = {};
+  const ad = AD(), act = (ad.arr && ad.arr.act) || {}, df = {};
   for (const p in act){ const pr = plan.rows.get(p) || []; let d = 0;
     for (const b in act[p]) d += act[p][b] - (pr[b]||0);
     if (d) df[p] = d; }
   return df;
 }
 function monthCum(p){                                  // 今月の差の累計（この日より前の日＋この日）
-  const ym = data.date.slice(0,7); let sum = 0;
+  const ad = AD(), ym = ad.date.slice(0,7); let sum = 0;
   const idx = Object.assign({}, cloudIdx, set.view ? {} : dayIdx);
-  for (const d in idx) if (d.slice(0,7) === ym && d < data.date && idx[d].df && idx[d].df[p]) sum += idx[d].df[p];
-  return sum + ((data.arr && data.arr.df && data.arr.df[p]) || 0);
+  for (const d in idx) if (d.slice(0,7) === ym && d < ad.date && idx[d].df && idx[d].df[p]) sum += idx[d].df[p];
+  return sum + ((ad.arr && ad.arr.df && ad.arr.df[p]) || 0);
 }
 const sg = n => n > 0 ? '+'+n : String(n);
 const dcls = n => n > 0 ? 'dpos' : n < 0 ? 'dneg' : 'dzero';
 function renderArr(){
-  if (plan.date !== data.date && !plan.loading) { plan = {date:data.date, from:'', rows:new Map(), loading:true}; }
+  const ad = AD();
+  if (plan.date !== ad.date && !plan.loading) { plan = {date:ad.date, from:'', rows:new Map(), loading:true}; }
+  if (!plan.loading && ad !== data && plan.from === data.date){ plan.rows = pileOf(data.scans); plan.found = true; plan.err = ''; }   // 明日の入荷：今読んでいる振出しをそのまま予定にする
+  drawArrCal();
   const ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.ap ? ae.dataset.ap+'|'+ae.dataset.ab : '';
-  const act = (data.arr && data.arr.act) || {}, why = (data.arr && data.arr.why) || {};
-  const nb = Math.max(maxBin(), ...[...plan.rows.values()].map(a => a.length-1));
+  const act = (ad.arr && ad.arr.act) || {}, why = (ad.arr && ad.arr.why) || {};
+  const nb = Math.max(ad === data ? maxBin() : set.bins, ...[...plan.rows.values()].map(a => a.length-1));
   const wk = t('week'), dl = ds => { const x = new Date(ds+'T00:00:00'); return lang==='ja' ? `${x.getMonth()+1}/${x.getDate()}（${wk[x.getDay()]}）` : `${ds} (${wk[x.getDay()]})`; };
   const edit = arrEdit(), rows = arrRows();
   let left = 0;
@@ -1047,19 +1138,19 @@ function renderArr(){
   h += `<td>${tP}</td><td>${tA||''}</td><td class="${dcls(tD)}">${tA||tD ? sg(tD) : ''}</td><td></td><td></td></tr></tfoot>`;
   $('arrTable').innerHTML = rows.length ? h : `<tbody><tr><td>${plan.loading ? t('arrLoading') : t('arrNone')}</td></tr></tbody>`;
   // 説明の行
-  let info = `<span class="dt">${t('arrInfo',{d:dl(data.date), f:plan.from ? dl(plan.from) : '…'})}</span><br>`;
+  let info = `<span class="dt">${t('arrInfo',{d:dl(ad.date), f:plan.from ? dl(plan.from) : '…'})}</span><br>`;
   if (plan.loading) info += t('arrLoading');
   else if (plan.err) info += `<span class="dneg">${esc(t('arrErr',{e:plan.err}))}</span>`;
   else if (!plan.found) info += `<span class="dpos">${t('arrNoPlan',{f:plan.from})}</span>`;
   else info += left ? `<span class="dpos">${t('arrLeft',{n:left})}</span>` : (rows.length ? `<span class="dzero">${t('arrAllDone')}</span>` : '');
-  if (!set.view && !canScan()) info += `<br><span class="dpos">${t('arrLock')}</span>`;
+  if (!set.view && !arrCanEdit()) info += `<br><span class="dpos">${t(ad === data ? 'arrLock' : 'arrLockOther')}</span>`;
   info += `<div class="legend" style="margin-top:4px"><span style="background:#e3f5e8">＝</span><span style="background:#fde8e8">−</span><span style="background:#fff6cc">＋</span><span style="background:#eef1f6">${lang==='ja'?'未入力':'—'}</span></div>`;
   $('arrInfo').innerHTML = info;
   $('arrTools').style.display = edit ? '' : 'none';
   if (keep){ const el = $('arrTable').querySelector(`input[data-ap="${CSS.escape(keep.split('|')[0])}"][data-ab="${keep.split('|')[1]}"]`); if (el){ el.focus({preventScroll:true}); el.select(); } }
 }
-function arrObj(){ if (!data.arr) data.arr = {}; const a = data.arr; a.from = a.from || plan.from; a.act = a.act || {}; a.why = a.why || {}; return a; }
-function arrCommit(){ const a = arrObj(); a.plan = planObj(plan.rows); a.df = arrDf(); a.at = new Date().toLocaleString('ja-JP'); saveData(); }
+function arrObj(){ const ad = AD(); if (!ad.arr) ad.arr = {}; const a = ad.arr; a.from = a.from || plan.from; a.act = a.act || {}; a.why = a.why || {}; return a; }
+function arrCommit(){ const a = arrObj(); a.plan = planObj(plan.rows); a.df = arrDf(); a.at = new Date().toLocaleString('ja-JP'); saveArr(); }
 function arrSet(inp){                                   // 入力欄の値を data に入れる（変わっていなければ何もしない）
   if (!arrEdit()) return false;
   const p = inp.dataset.ap, b = inp.dataset.ab, v = inp.value.trim(), a = arrObj();
