@@ -158,7 +158,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-17d <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-17e <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -283,7 +283,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-17d
+   購入かんばん 便別集計  ver 2026-12-17e
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -291,7 +291,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-17d';
+const VER = '2026-12-17e';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -830,21 +830,35 @@ function ng(msg, p, q, keys){
   if (keys && keys.length) rec.k = keys.join(' ');   // そのとき止めたキー
   data.ng.push(rec); saveData(); render();
 }
-// テラのリーダー（キーボード入力）：Enterで確定。Enterが来ない設定でも 0.2秒止まれば確定。
+// テラのリーダー（キーボード入力）：Enterで確定（0.4秒待って続きが来なければ）。Enterが来ない設定でも 0.8秒止まれば確定。
 let timer;
 /* 日本語入力が入っていると、文字は「変換中」（下線つき）で入り、Enter はその確定に使われる。
    変換中に Enter が来たら、確定（compositionend）を待ってから読む。 */
 let composing = false, enterPending = false;
-function fireScan(){ clearTimeout(timer); const b = $('scanBox'), v = b.value; b.value = ''; onScan(v); }
+/* 2026-12-17e：リーダーがゆっくり送るとき、QRのとちゅうで Enter が来たり、0.2秒以上止まったりして、1枚のQRが2つに分かれて読まれていた。
+   ・Enter が来てもすぐには確定せず、少し待つ（ENTER_MS）。その間に続きの文字が来たら、同じQRの続きとして読む（Enter の所は空白にする）
+   ・Enter が来ないときの「止まったら確定」は 0.2秒 → IDLE_MS に延ばす
+   ・「[)>」で始まる長いQR（ほかの仕入先の形）は、もっと長く待つ（LONG_MS） */
+const ENTER_MS = 400, IDLE_MS = 800, LONG_MS = 1500;
+const isLongQr = v => v.startsWith('[)>');
+let enterPos = [];                                     // とちゅうで Enter が来た位置（読み取り欄の中身にはさわらない）
+function fireScan(){
+  clearTimeout(timer); const b = $('scanBox'); let v = b.value;
+  for (const p of enterPos.slice().sort((x,y)=>y-x)) if (p > 0 && p < v.length) v = v.slice(0,p) + ' ' + v.slice(p);
+  enterPos = []; b.value = ''; onScan(v);
+}
 $('scanBox').addEventListener('compositionstart', () => { composing = true; });
 $('scanBox').addEventListener('compositionend', () => {
   composing = false;
-  if (enterPending){ enterPending = false; setTimeout(fireScan, 0); }
+  if (enterPending){ enterPending = false; clearTimeout(timer); timer = setTimeout(fireScan, isLongQr($('scanBox').value) ? LONG_MS : ENTER_MS); }
 });
 $('scanBox').addEventListener('keydown', e => {
   if (e.key==='Enter' || e.keyCode===13){
     if (e.isComposing || composing){ enterPending = true; return; }   // 変換中：確定を待つ
-    e.preventDefault(); fireScan();
+    e.preventDefault();
+    const b = $('scanBox'); if (!b.value) return;
+    if (!enterPos.includes(b.value.length)) enterPos.push(b.value.length);
+    clearTimeout(timer); timer = setTimeout(fireScan, isLongQr(b.value) ? LONG_MS : ENTER_MS);   // 続きが来なければ確定
   }
 });
 /* 2026-12-16：テラのリーダーは、QRの中の目に見えない区切り文字（GS・RS・EOT など）を「Ctrl＋キー」で送る。
@@ -892,11 +906,12 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('focus', () => setTimeout(focusScan, 0));
 $('scanBox').addEventListener('input', e => {
   clearTimeout(timer);
+  const v0 = e.target.value;
   timer = setTimeout(()=>{
-    const b = e.target; if (b.value.length < 60) return;
+    const b = e.target; if (b.value.length < 60 && !enterPos.length) return;
     if (composing){ b.blur(); setTimeout(() => { composing = false; enterPending = false; fireScan(); focusScan(); }, 30); return; }   // 変換中のまま止まった：欄を離れて確定させてから読む
     fireScan();
-  }, 200);
+  }, isLongQr(v0) ? LONG_MS : IDLE_MS);
 });
 // どこを触っても読み取り欄に戻る（設定画面は除く）
 document.addEventListener('click', e => {
