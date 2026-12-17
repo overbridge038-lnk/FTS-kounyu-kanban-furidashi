@@ -100,6 +100,27 @@
   body.view #viewBar{display:flex}
   body.view .noView{display:none!important}
   body.view .bin{cursor:default}
+  /* 現場のようす（事務所・2026-12-17d） */
+  .viewOnly{display:none}
+  body.view .viewOnly{display:block}
+  #liveCard{border-top:8px solid var(--ok)}
+  #liveCard h2{margin:0 0 4px;font-size:24px}
+  #liveCard h3{margin:12px 0 4px;font-size:18px}
+  #liveAt{font-size:15px;color:#555;font-weight:normal;margin-left:8px}
+  #liveCard td{font-size:18px}
+  #liveCard td button{font-size:15px;padding:4px 8px;border-radius:6px;border:1px solid var(--base);background:#fff}
+  .lv{display:inline-block;padding:3px 10px;border-radius:8px;font-weight:bold;white-space:nowrap}
+  .lv.on{background:var(--ok);color:#fff}
+  .lv.on::before{content:'● ';animation:blink 1s infinite}
+  .lv.idle{background:var(--warn);color:#222}
+  .lv.off{background:#e6e9ef;color:#555}
+  .lv.done{background:#dfe8ff;color:#1f3a7a}
+  #liveRecent tr.new td{animation:newrow 4s}
+  @keyframes newrow{0%{background:#b9ecc7}100%{background:transparent}}
+  .lvNg{background:#fde8e8;border-left:8px solid var(--ng);color:var(--ng);padding:8px 10px;font-size:18px;font-weight:bold;margin:8px 0;line-height:1.6}
+  .lvNone{font-size:18px;color:#555;padding:6px 0}
+  .bin.live{border-color:var(--ok);box-shadow:0 0 0 6px #9be3b0}
+  .bin .st.live{background:var(--ok);color:#fff;top:auto;bottom:4px;left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
   .modal label.ck{display:flex;align-items:center;gap:10px;font-weight:bold;margin:4px 0 12px}
   .modal label.ck input{width:28px;height:28px;margin:0}
   .modal textarea{width:100%;font-size:16px;padding:8px;margin:4px 0 12px;min-height:70px}
@@ -137,7 +158,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-17c <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-17d <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -169,6 +190,15 @@
     <div id="pastBar" class="noView"><span id="pastMsg"></span><button id="btnUnlock" data-t="unlock">この日に読む</button></div>
     <div id="viewBar"><span id="viewMsg"></span><button id="btnReload" data-t="reload">最新にする</button></div>
     <div class="bins" id="bins"></div>
+  </div>
+
+  <!-- 現場のようす（事務所のPCだけ。2026-12-17d） -->
+  <div class="card viewOnly" id="liveCard">
+    <h2><span data-t="liveTitle">現場のようす</span><span id="liveAt"></span></h2>
+    <div id="liveNg"></div>
+    <div id="liveTerm"></div>
+    <h3 data-t="liveRecentT">最近読んだかんばん（新しい順）</h3>
+    <div id="liveRecent"></div>
   </div>
 
   <div class="card noView">
@@ -253,15 +283,15 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-17c
+   購入かんばん 便別集計  ver 2026-12-17d
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
    ・データはこの端末（localStorage／IndexedDB）に控え、GAS経由でGoogleドライブにも保存（2026-12-16h）
-   ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ
+   ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-17c';
+const VER = '2026-12-17d';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -313,7 +343,7 @@ const T = {
 };
 /* 2026-12-16h：ドライブ保存・閲覧専用・入荷確認の言葉 */
 const T2 = {
- ja:{reload:'最新にする',viewMsg:'閲覧専用（事務所）　ドライブのデータを表示中　{t}',viewLoading:'ドライブから読み込み中…',viewNone:'この日のデータはドライブにありません',viewErr:'読み込めませんでした：{e}',viewNoGas:'⚙設定でGASのURLと合言葉を入れてください',
+ ja:{reload:'最新にする',viewMsg:'閲覧専用（事務所）　ドライブのデータを表示中　{t}',viewLoading:'ドライブから読み込み中…',viewNone:'この日のデータはドライブにありません',viewErr:'読み込めませんでした：{e}',viewNoGas:'⚙設定でGASのURLと合言葉を入れてください',liveTitle:'現場のようす',liveAt:'{t} 更新（5秒ごと）',liveNone:'今日と翌稼働日（{d}）は、まだ読み取りがありません',liveTh:['端末','作業日','今の便','この便の枚数','最後に読んだ時刻','ようす',''],liveOn:'読み取り中',liveIdle:'止まっています（{m}分前）',liveOff:'しばらく読んでいません',liveDone:'{b}便 送信済み',liveToday:'今日',liveDay:'{d}分',liveSee:'この日を見る',liveRecentT:'最近読んだかんばん（新しい順）',liveRTh:['時刻','作業日','便','品番','端末'],liveNgT:'異常（この30分）',liveBin:'読み取り中',viewOld:'GASがこの版に合っていません（GASの版：{v}）。GASを ver 2026-12-17b にして「新しいバージョン」でデプロイし直すか、⚙設定のGASのURLを確認してください',viewBadJson:'GASの返事が読めません。デプロイの「アクセスできるユーザー」が「全員」か、GASのURLが …/exec か確認してください',
    cloudOk:'☁ ドライブ保存済み',cloudWait:'☁ ドライブへ保存中…',cloudPend:'☁ 保存待ち {n}日',cloudNg:'☁ ドライブに保存できません（自動で再送）',
    setView:'閲覧専用（事務所のPC）：読み取り・入力はできず、ドライブのデータを見るだけ',setHol:'休日（土日のほかに休む日）：押すと赤＝休み。もう一度押すと戻る',holList:'休日：{l}',holNone:'休日の登録はありません（土日は休み）',arrExtra:'予定外',
    calNote:'緑＝送信済み・黄＝未送信（数字は枚数）。「入」＝入荷確認を入力した日（赤は予定と差あり）。',
@@ -327,7 +357,7 @@ const T2 = {
  tl:{reload:'I-refresh',viewMsg:'Tingnan lang (opisina) — data mula sa Drive {t}',viewLoading:'Naglo-load mula sa Drive…',viewNone:'Walang data sa Drive',viewErr:'Hindi ma-load: {e}',cloudOk:'☁ Naka-save sa Drive',cloudWait:'☁ Nagse-save…',cloudPend:'☁ Naghihintay {n} araw',cloudNg:'☁ Hindi ma-save sa Drive (uulitin)',
    kana:'Naka-Japanese input (kana). I-off ang Japanese input (alphanumeric) at basahin ulit',arrTitle:'Pagdating (order → dating)',arrInfo:'Petsa ng dating {d} ← petsa ng order {f}',arrLoading:'Naglo-load ng order…',arrLock:'Hindi ngayon: tingnan lang. Pindutin ang "Basahin sa araw na ito"',arrFill:'=Plano',arrPlan:'Plano',arrAct:'Aktwal',arrDiff:'Diperensya',arrCum:'Kabuuang diperensya (buwan)',arrWhy:'Dahilan',arrLeft:'Wala pang laman {n}',arrAllDone:'Kumpleto',arrAddBtn:'+ Idagdag ang part',arrAddPh:'Part na wala sa plano',
    arrNote:'Maliit na numero = plano. Ilagay ang dumating na kanban. Berde=tama, pula=kulang, dilaw=sobra.',arrFillQ:'Punan ang Bin {b} ayon sa plano?',why:['','Huli','Hati','Maaga','Maling part','Iba pa']},
- en:{reload:'Reload',viewMsg:'View only (office) — data from Drive {t}',viewLoading:'Loading from Drive…',viewNone:'No data in Drive for this day',viewErr:'Could not load: {e}',viewNoGas:'Enter the GAS URL and passphrase in settings',cloudOk:'☁ Saved to Drive',cloudWait:'☁ Saving…',cloudPend:'☁ Waiting {n} day(s)',cloudNg:'☁ Cannot save to Drive (retrying)',
+ en:{reload:'Reload',viewMsg:'View only (office) — data from Drive {t}',viewLoading:'Loading from Drive…',viewNone:'No data in Drive for this day',viewErr:'Could not load: {e}',viewNoGas:'Enter the GAS URL and passphrase in settings',liveTitle:'Floor status',liveAt:'updated {t} (every 5 s)',liveNone:'No scans yet today or next work day ({d})',liveTh:['Device','Work day','Bin','In this bin','Last scan','Status',''],liveOn:'Scanning',liveIdle:'Stopped ({m} min ago)',liveOff:'Not scanning',liveDone:'Bin {b} sent',liveToday:'Today',liveDay:'for {d}',liveSee:'Show this day',liveRecentT:'Latest kanban (newest first)',liveRTh:['Time','Work day','Bin','Part No.','Device'],liveNgT:'Errors (last 30 min)',liveBin:'Scanning',viewOld:'GAS does not match this version (GAS ver: {v}). Redeploy GAS ver 2026-12-17b or check the GAS URL',viewBadJson:'Cannot read the GAS reply. Check that the deployment is open to anyone and the URL ends with /exec',cloudOk:'☁ Saved to Drive',cloudWait:'☁ Saving…',cloudPend:'☁ Waiting {n} day(s)',cloudNg:'☁ Cannot save to Drive (retrying)',
    setView:'View only (office PC): no scanning or input, just view Drive data',setHol:'Holidays besides weekends: tap = holiday (red), tap again to undo',holList:'Holidays: {l}',holNone:'No holidays (weekends are off)',arrExtra:'Not planned',calNote:'Green=sent, yellow=not sent (number=kanban). "In"=arrivals entered (red=difference).',
    kana:'Japanese input (kana) is on. Turn off Japanese input (alphanumeric) and scan again',arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',arrAddBad:'Invalid part number',
    arrNote:'Small number = plan (ordered on the previous work day). Enter the kanban that arrived. Green=OK, red=short, yellow=over. "=Plan" fills the empty cells of that bin.',arrFillQ:'Fill empty cells of Bin {b} with the plan?',why:['','Late','Partial','Early','Wrong part','Other'],arrNone:'No arrivals planned for this day'}
@@ -465,8 +495,8 @@ function markPend(date){
 }
 async function gasCall(obj){
   const r = await fetch(set.gas, {method:'POST', body:JSON.stringify(Object.assign({key:set.key}, obj))});   // text/plain で送る（GASの決まり）
-  const j = await r.json();
-  if (!j.ok){ const e = new Error(j.error||'NG'); e.gas = true; throw e; }
+  let j; try{ j = await r.json(); }catch(x){ const e = new Error(t('viewBadJson')); e.gas = true; throw e; }   // 2026-12-17d：JSON でない返事
+  if (!j.ok){ const e = new Error(j.error||'NG'); e.gas = true; e.noMsg = !j.error; throw e; }
   return j;
 }
 async function syncNow(){
@@ -562,9 +592,10 @@ async function openDay(d, quiet){                      // その日のデータ�
     if (set.view && !quiet){ viewErr=''; $('viewMsg').textContent = t('viewLoading'); }
     try{
       const j = await gasCall({action:'get', date:d}); got = j.day || null; viewErr = got ? '' : 'none';
-      viewAt = new Date().toTimeString().slice(0,5);
+      viewAt = new Date().toTimeString().slice(0,8);
+      if (set.view){ viewVer[d] = j.ver || ''; viewCache[d] = got ? fixDay(got) : null; }
       if (got && !set.view){ fixDay(got); dbPut(got); lastJs[d] = JSON.stringify(got); dayIdx[d] = daySum(got); localStorage.setItem(KEY_DAYS, JSON.stringify(dayIdx)); }
-    }catch(e){ viewErr = e.message; }
+    }catch(e){ viewErr = await viewErrText(e); }
   }
   if (tok !== openTok) return;                         // ◀ ▶ を続けて押したときは最後の日だけ開く
   if (set.view && quiet && !got && data.date === d && hasContent(data)) return;   // 自動の読み直しで失敗したときは、今の表示を残す
@@ -573,6 +604,85 @@ async function openDay(d, quiet){                      // その日のデータ�
   setAndon('', canScan() ? t('waiting') : t('pastMsgL',{d:dLabel(d)})); render();
   loadPlan();
   if (!set.view){ lastVer[d] = ''; lastArr[d] = JSON.stringify(data.arr || null); pullNow(); }   // 開いた日は、ほかのタブレットの分もすぐ取りこむ
+}
+/* ---------- 現場のようす（事務所のPC・2026-12-17d） ----------
+   5秒ごとに、今日・翌稼働日・表示中の日の版（ver）をGASに聞き、変わっていたら中身をもらう（変わっていなければ中身は来ないので軽い）。
+   読取データの「端末」「時刻」から、どの端末が何便を読んでいるか・止まっているかを出す。 */
+const LIVE_MIN = 3, LIVE_NG_MIN = 30;                  // 3分以内に読んだ＝読み取り中。異常は30分以内を赤で出す
+let viewVer = {}, viewCache = {}, livePolling = false, liveSeen = null;
+const liveDays = () => [...new Set([today(), nextWork(today()), data.date])];
+function liveBins(d){                                  // その日に、3分以内に読まれた便
+  const lim = Date.now() - LIVE_MIN*60000, o = new Set();
+  for (const s of d.scans) if ((s.ts||0) >= lim) o.add(s.b);
+  return o;
+}
+async function viewErrText(e){
+  if (e && e.noMsg){                                  // GASが理由を返さない＝古いGAS・別のGASのおそれ。版を聞いて出す
+    let v = '?'; try{ const r = await fetch(set.gas); v = (await r.json()).ver || '?'; }catch(x){}
+    return t('viewOld', {v});
+  }
+  return (e && e.message) || 'NG';
+}
+async function livePoll(){
+  if (!set.view || !set.gas || livePolling || document.hidden || document.querySelector('.modal.show')) return;
+  livePolling = true;
+  try{
+    for (const d of liveDays()){
+      const j = await gasCall({action:'get', date:d, since: d in viewVer ? viewVer[d] : ''});
+      if (j.same) continue;
+      viewVer[d] = j.ver || ''; viewCache[d] = j.day ? fixDay(j.day) : null;
+      if (d === data.date) data = viewCache[d] || newDay(d);
+    }
+    viewErr = viewCache[data.date] ? '' : 'none';
+    viewAt = new Date().toTimeString().slice(0,8);
+  }catch(e){ viewErr = await viewErrText(e); }
+  livePolling = false;
+  render();
+}
+function renderLive(){
+  if (!set.view) return;
+  $('liveAt').textContent = viewAt ? t('liveAt', {t:viewAt}) : '';
+  const nowMs = Date.now(), days = liveDays(), td = today();
+  const dayOf = d => d === data.date ? data : viewCache[d];
+  const dl = d => d === td ? t('liveToday') : t('liveDay', {d:dLabel(d)});
+  const all = [];
+  for (const d of days){ const day = dayOf(d); if (day) for (const s of day.scans) all.push({s, d, day}); }
+  all.sort((a,b) => (b.s.ts||0) - (a.s.ts||0));
+  // 端末ごとの今のようす（いちばん新しい読み取りから）
+  const term = new Map();
+  for (const x of all){ const k = x.s.by || '—'; if (!term.has(k)) term.set(k, x); }
+  if (!term.size) $('liveTerm').innerHTML = `<div class="lvNone">${esc(t('liveNone', {d:dLabel(nextWork(td))}))}</div>`;
+  else {
+    const other = [...term.values()].some(x => x.d !== data.date);   // 表示中ではない日を読んでいる端末があるときだけ「この日を見る」の列を出す
+    const th = (T[lang].liveTh || T.ja.liveTh).slice(0, other ? 7 : 6);
+    let h = `<table><thead><tr>${th.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>`;
+    for (const [k, x] of term){
+      const b = x.s.b, n = x.day.scans.filter(s=>s.b===b).length, sn = x.day.sent[b];
+      const age = (nowMs - (x.s.ts||0)) / 60000;
+      const st = sn && sn.n === n && (sn.ts||0) >= (x.s.ts||0) ? `<span class="lv done">${esc(t('liveDone',{b}))}</span>`
+               : age < LIVE_MIN ? `<span class="lv on">${esc(t('liveOn'))}</span>`
+               : age < 60 ? `<span class="lv idle">${esc(t('liveIdle',{m:Math.floor(age)}))}</span>`
+               : `<span class="lv off">${esc(t('liveOff'))}</span>`;
+      h += `<tr><td><b>${esc(k)}</b></td><td>${esc(dl(x.d))}</td><td><b style="font-size:24px">${b}${esc(t('bin'))}</b></td><td><b style="font-size:24px">${n}</b></td>`
+         + `<td>${esc(x.s.t||'')}</td><td>${st}</td>${other ? `<td>${x.d !== data.date ? `<button data-d="${x.d}">${esc(t('liveSee'))}</button>` : ''}</td>` : ''}</tr>`;
+    }
+    $('liveTerm').innerHTML = h + '</tbody></table>';
+    $('liveTerm').querySelectorAll('button[data-d]').forEach(bt => bt.onclick = () => openDay(bt.dataset.d));
+  }
+  // 最近読んだかんばん（新しく増えた行は緑に光る）
+  const rec = all.slice(0, 12), rth = T[lang].liveRTh || T.ja.liveRTh;
+  $('liveRecent').innerHTML = rec.length ? `<table><thead><tr>${rth.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>` +
+    rec.map(x => `<tr class="${liveSeen && !liveSeen.has(sidOf(x.s)) ? 'new' : ''}"><td>${esc(x.s.t||'')}</td><td>${esc(dl(x.d))}</td><td>${x.s.b}${esc(t('bin'))}</td><td class="pn">${esc(x.s.p)}</td><td>${esc(x.s.by||'—')}</td></tr>`).join('') +
+    '</tbody></table>' : '';
+  liveSeen = new Set(all.map(x => sidOf(x.s)));
+  // 異常（この30分）：アンドン。現場で赤になったものを事務所でも赤で見せる
+  const sec = tm => { const m = String(tm||'').match(/^(\d+):(\d+)(?::(\d+))?/); return m ? +m[1]*3600 + +m[2]*60 + +(m[3]||0) : -1; };
+  const nd = new Date(), ns = nd.getHours()*3600 + nd.getMinutes()*60 + nd.getSeconds();
+  const ngs = [];
+  for (const d of days){ const day = dayOf(d); if (day) for (const g of day.ng){ const a = ns - sec(g.t); if (sec(g.t) >= 0 && a >= 0 && a < LIVE_NG_MIN*60) ngs.push({g, d}); } }
+  ngs.sort((a,b) => sec(b.g.t) - sec(a.g.t));
+  $('liveNg').innerHTML = ngs.length ? `<div class="lvNg">⚠ ${esc(t('liveNgT'))}<br>` +
+    ngs.slice(0, 5).map(x => `${esc(x.g.t)}　${esc(dl(x.d))}　${x.g.b ? x.g.b+esc(t('bin')) : '—'}　${esc(x.g.msg)}　${esc(x.g.p||'')}　${esc(x.g.by||'')}`).join('<br>') + '</div>' : '';
 }
 async function pruneOld(){                             // 3か月より前の日を消す
   const lim = new Date(); lim.setDate(lim.getDate()-KEEP_DAYS); lim.setMinutes(lim.getMinutes()-lim.getTimezoneOffset());
@@ -615,14 +725,17 @@ function render(){
   $('btnUnlock').style.display = canScan() ? 'none' : '';
   $('curBin').textContent = data.cur ? `${data.cur}${t('bin')}` : '';
   $('btnSend').textContent = data.cur ? t('sendBin',{b:data.cur}) : t('send');
+  const liveB = set.view ? liveBins(data) : new Set();   // 事務所：いま現場が読んでいる便
+  if (set.view) data.cur = liveB.size ? [...liveB][0] : 0;
   const nb = maxBin();
   // 便ボタン
   const binsEl = $('bins'); binsEl.innerHTML='';
   for (let b=1; b<=nb; b++){
     const n = binN(b);
     const bt = document.createElement('button');
-    bt.className = 'bin' + (b===data.cur?' on':'');
-    const st = n ? (isSent(b) ? `<span class="st sent">${t('stSent')}</span>` : `<span class="st unsent">${t('stUnsent')}</span>`) : '';
+    bt.className = 'bin' + (set.view ? (liveB.has(b)?' live':'') : (b===data.cur?' on':''));
+    const st = (n ? (isSent(b) ? `<span class="st sent">${t('stSent')}</span>` : `<span class="st unsent">${t('stUnsent')}</span>`) : '')
+             + (liveB.has(b) ? `<span class="st live">${t('liveBin')}</span>` : '');
     bt.innerHTML = `${st}${b}${t('bin')}<small>${n}</small>`;
     bt.onclick = () => { if (set.view) return; data.cur=b; saveData(); setAndon('', t('scanHere')); render(); focusScan(true); };
     binsEl.appendChild(bt);
@@ -650,6 +763,7 @@ function render(){
   $('ngLog').innerHTML = data.ng.slice().reverse().map(n=>`${n.t}　${n.b?n.b+t('bin'):'—'}　${esc(n.msg)}　` +
     (n.q ? `<span class="qraw">QR（${n.q.length}文字）：${esc(vis(n.q))}${n.k?'<br>キー：'+esc(n.k):''}</span>` : esc(n.p||''))).join('<br>');
   renderArr();
+  renderLive();
 }
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function setAndon(cls, msg){ const a=$('andon'); a.className=cls; a.textContent=msg; if(cls==='ng'){ void a.offsetWidth; } }
@@ -1271,8 +1385,9 @@ $('tidShow').textContent = set.view ? '' : '・' + set.tid;
   await loadCloudIdx();
   if (set.view){
     await openDay(today());
-    // 事務所：1分ごとに今の日を読み直す（現場が読んだ分が増えていく）
-    setInterval(() => { if (!document.querySelector('.modal.show') && !document.hidden) openDay(data.date, true); }, 60000);
+    // 事務所：5秒ごとに、変わったかどうかだけ聞き、変わっていたら読み直す（2026-12-17d：1分ごと→5秒ごと）
+    livePoll(); setInterval(livePoll, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) livePoll(); });
     return;
   }
   saveData();                                         // 前の版のデータも日ごとの保存に入れる
