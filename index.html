@@ -63,6 +63,24 @@
   #scanBox{width:100%;font-size:20px;padding:14px;border:3px solid var(--base);border-radius:10px}
   #andon{margin-top:10px;padding:16px;border-radius:12px;font-size:26px;font-weight:bold;text-align:center;background:#e6e9ef;color:#555}
   #andon.ok{background:var(--ok);color:#fff}
+  /* 読み方の切り替え（リアルタイム／蓄積）・2026-12-17h */
+  .modeRow{display:flex;gap:12px;margin-top:14px}
+  .modeRow button{flex:1;min-height:76px;font-size:24px;font-weight:bold;border:4px solid var(--base);border-radius:14px;background:#fff;color:var(--base);cursor:pointer;line-height:1.2}
+  .modeRow button.on{background:var(--base);color:#fff}
+  .modeRow button small{display:block;font-size:16px;font-weight:normal}
+  #batchBar{display:none;margin-top:10px;padding:14px;border-radius:12px;font-size:24px;font-weight:bold;text-align:center;border:4px solid transparent}
+  body.batch #batchBar{display:block}
+  #batchBar.ready{background:#e3f6e8;color:#0a5c2a;border-color:var(--ok)}
+  #batchBar.wait{background:#fff6cc;color:#5c4400;border-color:var(--warn)}
+  #batchBar.recv{background:#fff6cc;color:#5c4400;border-color:var(--warn)}
+  #batchBar.lost{background:var(--ng);color:#fff;border-color:var(--ng);cursor:pointer;animation:blink .5s 4}
+  body.batch #scanBox{border-width:6px}
+  body.batch #scanBox:focus{border-color:var(--ok);outline:none;background:#f3fbf5}
+  #holdBox{display:none;margin-top:10px;padding:14px;border-radius:12px;background:#fff6cc;border:4px solid var(--warn);font-size:22px;font-weight:bold;color:#5c4400}
+  #holdBox.show{display:block}
+  #holdBox .row{margin-top:10px;gap:10px;display:flex;flex-wrap:wrap}
+  #holdBox button{font-size:22px;padding:14px 18px;border-radius:10px;border:3px solid #5c4400;background:#fff;font-weight:bold}
+  #holdBox button:disabled{opacity:.4}
   #andon.ng{background:var(--ng);color:#fff;animation:blink .5s 4}
   @keyframes blink{50%{opacity:.35}}
   .big{font-size:40px;font-weight:bold}
@@ -208,7 +226,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-17g <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-17h <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -240,6 +258,11 @@
     <div id="pastBar" class="noView"><span id="pastMsg"></span><button id="btnUnlock" data-t="unlock">この日に読む</button></div>
     <div id="viewBar"><span id="viewMsg"></span><button id="btnReload" data-t="reload">最新にする</button></div>
     <div class="bins" id="bins"></div>
+    <!-- 読み方の切り替え（2026-12-17h）：リアルタイム＝1枚ずつ読む／蓄積＝リーダーに読みためて、あとでまとめて転送 -->
+    <div class="modeRow noView">
+      <button id="mReal"><span data-t="modeReal">リアルタイム</span><small data-t="modeRealS">1枚ずつ読む</small></button>
+      <button id="mBatch"><span data-t="modeBatch">蓄積</span><small data-t="modeBatchS">リーダーに読みためて、まとめて転送</small></button>
+    </div>
   </div>
 
   <!-- 現場のようす（事務所のPCだけ。2026-12-17d） -->
@@ -253,7 +276,9 @@
 
   <div class="card noView">
     <input id="scanBox" inputmode="none" autocomplete="off" data-tp="scanHere" placeholder="ここにQRを読む">
+    <div id="batchBar"></div>
     <div id="andon" data-t="waiting">便を選んで読んでください</div>
+    <div id="holdBox"><div id="holdMsg"></div><div class="row"><button id="btnHoldIn"></button><button id="btnHoldDel" data-t="holdDel">保留を消す</button></div></div>
     <div class="row" style="margin-top:10px;justify-content:space-between">
       <div><span id="curBin"></span>　<span data-t="binCount">この便の枚数</span>：<span class="big" id="binTotal">0</span></div>
       <div><span data-t="dayCount">全便の合計</span>：<span class="big" id="dayTotal">0</span></div>
@@ -357,7 +382,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-17g
+   購入かんばん 便別集計  ver 2026-12-17h
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -365,7 +390,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-17g';
+const VER = '2026-12-17h';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -437,6 +462,42 @@ const T2 = {
    arrNote:'Small number = plan (ordered on the previous work day). Enter the kanban that arrived. Green=OK, red=short, yellow=over. "=Plan" fills the empty cells of that bin.',arrFillQ:'Fill empty cells of Bin {b} with the plan?',why:['','Late','Partial','Early','Wrong part','Other'],arrNone:'No arrivals planned for this day'}
 };
 for (const k in T2) Object.assign(T[k], T2[k]);
+/* 2026-12-17h：蓄積モード（リーダーに読みためて、まとめて転送）の言葉 */
+const T3 = {
+ ja:{modeReal:'リアルタイム',modeRealS:'1枚ずつ読む',modeBatch:'蓄積',modeBatchS:'リーダーに読みためて、まとめて転送',
+   realOn:'リアルタイム：1枚ずつ読みます',batchOn:'蓄積：便を選んでから、リーダーの転送ボタンを押してください',
+   batchReady:'▶ カーソルは読み取り欄にあります　{b}：リーダーから転送してください',batchNoBin:'先に便を選んでください（選ばずに転送すると「保留」になります）',
+   batchLost:'✖ カーソルが読み取り欄にありません　→ ここを押す',batchRecv:'受信中… {n}枚　そのまま待ってください',
+   batchDone:'{b}便に転送 {n}枚：OK {ok}枚',batchDoneNg:'{b}便に転送 {n}枚：OK {ok}枚・NG {ng}枚（下の「異常の記録」を見てください）',
+   holdMsg:'リーダーから受け取った {n}枚を保留しています（{why}）。作業日 {d} の便を選んで入れてください',holdNoBin:'便を選んでいなかった',holdLock:'この日には読めなかった',
+   holdIn:'保留の{n}枚を {b} に入れる',holdInNo:'先に便を選ぶ',holdDel:'保留を消す',holdDelQ:'保留の{n}枚を消します。リーダーにデータが残っていなければ、読み直しになります。よろしいですか？',
+   holdInQ:'保留の{n}枚を 作業日 {d} の {b}便に入れます。よろしいですか？',holdNow:'保留 {n}枚：{why}',autoBatch:'まとめて{n}枚届いたので、蓄積の転送として読みました'},
+ id:{modeReal:'Real-time',modeRealS:'baca satu per satu',modeBatch:'Simpan',modeBatchS:'simpan di reader, kirim sekaligus',
+   realOn:'Real-time: baca satu per satu',batchOn:'Simpan: pilih pengiriman, lalu tekan tombol kirim di reader',
+   batchReady:'▶ Kursor ada di kolom baca　{b}: kirim dari reader',batchNoBin:'Pilih pengiriman dulu (tanpa itu data akan ditahan)',
+   batchLost:'✖ Kursor tidak di kolom baca → tekan di sini',batchRecv:'Menerima… {n} lembar, tunggu',
+   batchDone:'Bin {b}: diterima {n}: OK {ok}',batchDoneNg:'Bin {b}: diterima {n}: OK {ok}, NG {ng} (lihat catatan error)',
+   holdMsg:'{n} lembar dari reader ditahan ({why}). Pilih pengiriman untuk tanggal {d}',holdNoBin:'pengiriman belum dipilih',holdLock:'tanggal ini tidak bisa dibaca',
+   holdIn:'Masukkan {n} lembar ke {b}',holdInNo:'Pilih pengiriman dulu',holdDel:'Hapus yang ditahan',holdDelQ:'Hapus {n} lembar yang ditahan?',
+   holdInQ:'Masukkan {n} lembar ke Bin {b} tanggal {d}?',holdNow:'Ditahan {n}: {why}',autoBatch:'{n} lembar datang sekaligus, dibaca sebagai kiriman'},
+ tl:{modeReal:'Real-time',modeRealS:'isa-isa',modeBatch:'Ipon',modeBatchS:'ipunin sa reader, ipadala nang sabay',
+   realOn:'Real-time: isa-isang basa',batchOn:'Ipon: pumili ng biyahe, saka pindutin ang send sa reader',
+   batchReady:'▶ Nasa reading box ang cursor　{b}: ipadala mula sa reader',batchNoBin:'Pumili muna ng biyahe (kung hindi, itatabi muna)',
+   batchLost:'✖ Wala sa reading box ang cursor → pindutin dito',batchRecv:'Tumatanggap… {n}, maghintay',
+   batchDone:'Bin {b}: natanggap {n}: OK {ok}',batchDoneNg:'Bin {b}: natanggap {n}: OK {ok}, NG {ng} (tingnan ang error log)',
+   holdMsg:'Nakatabi ang {n} mula sa reader ({why}). Pumili ng biyahe para sa {d}',holdNoBin:'walang napiling biyahe',holdLock:'hindi mabasa sa araw na ito',
+   holdIn:'Ilagay ang {n} sa {b}',holdInNo:'Pumili muna ng biyahe',holdDel:'Burahin ang nakatabi',holdDelQ:'Burahin ang {n} na nakatabi?',
+   holdInQ:'Ilagay ang {n} sa Bin {b} ng {d}?',holdNow:'Nakatabi {n}: {why}',autoBatch:'{n} ang dumating nang sabay, binasa bilang transfer'},
+ en:{modeReal:'Real-time',modeRealS:'scan one by one',modeBatch:'Batch',modeBatchS:'store in reader, transfer later',
+   realOn:'Real-time: scan one by one',batchOn:'Batch: select a delivery, then press transfer on the reader',
+   batchReady:'▶ Cursor is in the scan box　{b}: transfer from the reader',batchNoBin:'Select a delivery first (otherwise the data is put on hold)',
+   batchLost:'✖ Cursor is not in the scan box → tap here',batchRecv:'Receiving… {n}, please wait',
+   batchDone:'Bin {b}: received {n}: OK {ok}',batchDoneNg:'Bin {b}: received {n}: OK {ok}, NG {ng} (see the error log)',
+   holdMsg:'{n} from the reader are on hold ({why}). Select a delivery for {d}',holdNoBin:'no delivery selected',holdLock:'this day cannot be scanned',
+   holdIn:'Put {n} into {b}',holdInNo:'Select a delivery first',holdDel:'Delete held data',holdDelQ:'Delete the {n} held QR codes?',
+   holdInQ:'Put {n} into Bin {b} of {d}?',holdNow:'On hold {n}: {why}',autoBatch:'{n} arrived at once, read as a batch transfer'}
+};
+for (const k in T3) Object.assign(T[k], T3[k]);
 let lang = localStorage.getItem('kkb_lang') || 'ja';
 const t = (k, v={}) => (T[lang][k] ?? T.ja[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
 function applyLang(){
@@ -849,6 +910,7 @@ function render(){
     (n.q ? `<span class="qraw">QR（${n.q.length}文字）：${esc(vis(n.q))}${n.k?'<br>キー：'+esc(n.k):''}</span>` : esc(n.p||''))).join('<br>');
   renderArr();
   renderLive();
+  drawBatch();
 }
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function setAndon(cls, msg){ const a=$('andon'); a.className=cls; a.textContent=msg; if(cls==='ng'){ void a.offsetWidth; } }
@@ -895,26 +957,136 @@ function onScan(raw){
   if (!qr.trim()) return;
   if (!canScan()){ beep(false); setAndon('ng', t('pastLock')); return; }   // ポカヨケ：今日ではない日には読まない（記録も変えない）
   if (!data.cur){ ng(t('noBin'), ''); return; }               // ポカヨケ：便を選ぶまで読めない
-  if (KANA_RE.test(qr)){ ng(t('kana'), qr.slice(0,30), qr, keys); return; }   // 日本語入力が「かな」になっている
-  const p = extractPart(qr);
-  if (!p){ ng(t('bad'), qr.slice(0,30), qr, keys); return; }            // 読めないQRは止めて知らせる
-  const dup = data.scans.find(s=>s.q===qr);
-  if (dup){ ng(t('dup',{b:dup.b}), p); return; }               // 二重読みは数えない
-  const e = extractEda(qr), o = extractOrder(qr);
-  const dupE = e && data.scans.find(s=>s.p===p && s.o===o && s.e===e);
-  if (dupE){ ng(t('dupEda',{p,e,b:dupE.b}), p+' / '+o+' / '+e); return; }  // 枝番の重複も数えない
-  data.scans.push({id:newId(), q:qr, p, e, o, b:data.cur, t:now(), ts:Date.now(), by:set.tid});
+  const r = judge(qr, keys);
+  if (r.ng){ ng(r.ng, r.p, r.q, r.keys); return; }
+  data.scans.push(r.rec);
   saveData(); beep(true);
-  setAndon('ok', `${t('ok')}　${p}`);
+  setAndon('ok', `${t('ok')}　${r.rec.p}`);
   render();
 }
-function ng(msg, p, q, keys){
-  beep(false); setAndon('ng', msg);
+/* 1枚のQRを調べる（2026-12-17h：リアルタイムと蓄積の転送で同じ決まりを使う）。
+   OKなら {rec}、止めるときは {ng:理由, p, q, keys} を返す。データはまだ変えない。 */
+function judge(qr, keys){
+  if (KANA_RE.test(qr)) return {ng:t('kana'), p:qr.slice(0,30), q:qr, keys};   // 日本語入力が「かな」になっている
+  const p = extractPart(qr);
+  if (!p) return {ng:t('bad'), p:qr.slice(0,30), q:qr, keys};                    // 読めないQRは止めて知らせる
+  const dup = data.scans.find(s=>s.q===qr);
+  if (dup) return {ng:t('dup',{b:dup.b}), p};                                    // 二重読みは数えない
+  const e = extractEda(qr), o = extractOrder(qr);
+  const dupE = e && data.scans.find(s=>s.p===p && s.o===o && s.e===e);
+  if (dupE) return {ng:t('dupEda',{p,e,b:dupE.b}), p:p+' / '+o+' / '+e};         // 枝番の重複も数えない
+  return {rec:{id:newId(), q:qr, p, e, o, b:data.cur, t:now(), ts:Date.now(), by:set.tid}};
+}
+function addNg(msg, p, q, keys){
   const rec = {id:newId(), t:now(), b:data.cur||0, msg, p, by:set.tid};
   if (q) rec.q = q;                                   // 読めなかったQRは全文を残す（原因調べ用・Excelの2枚目に出る）
   if (keys && keys.length) rec.k = keys.join(' ');   // そのとき止めたキー
-  data.ng.push(rec); saveData(); render();
+  data.ng.push(rec);
 }
+function ng(msg, p, q, keys){
+  beep(false); setAndon('ng', msg);
+  addNg(msg, p, q, keys); saveData(); render();
+}
+
+/* =========================================================
+   蓄積モード（2026-12-17h）
+   テラのリーダーに読みためたQRを、あとでまとめて転送する（読むたびにタブレットを待たない）。
+   ・転送の前に便を選ぶ → 届いたQRはすべてその便に入れる
+   ・転送では QR が Enter で区切られて一気に届く。Enter ごとに1枚として読み、届き終わったら（BATCH_MS 止まったら）まとめて調べる
+   ・音と表示は最後に1回（OK ○枚・NG ○枚）。NG の中身は「異常の記録」に残す
+   ・便を選んでいない／この日に読めないときは捨てずに「保留」にして、この端末に残す（リーダーのデータは転送で消えるため）
+   ・転送のときは、カーソルを必ず読み取り欄に置く（外れたら自動で戻す。戻せないときは赤で知らせる）
+   ========================================================= */
+const BATCH_MS = 1200;
+const KEY_HOLD = 'kkb_hold_v1';
+let hold = JSON.parse(localStorage.getItem(KEY_HOLD)||'null') || {q:[], why:''};
+const saveHold = () => localStorage.setItem(KEY_HOLD, JSON.stringify(hold));
+const isBatch = () => set.mode === 'batch' && !set.view;
+let recvN = 0;                                         // 転送中に届いた枚数（Enter の数）
+// 届いた文字を1枚ずつに分ける：Enter の位置で切る。「[)>」で始まるQRがつながっていたら、その前でも切る
+function splitQr(v, pos){
+  const cut = [...new Set(pos)].filter(p => p > 0 && p < v.length).sort((a,b)=>a-b);
+  const out = []; let st = 0;
+  for (const p of cut.concat([v.length])){ out.push(v.slice(st, p)); st = p; }
+  return out.flatMap(x => x.split(/(?=\[\)>)/)).map(x => x.replace(/[\r\n]/g,'')).filter(x => x.trim());
+}
+function batchIn(list){
+  if (!list.length) return;
+  const keysAll = keysBlocked; keysBlocked = [];
+  if (!data.cur || !canScan()){                        // ポカヨケ：便を選んでいない・この日に読めない → 捨てずに保留
+    hold.q = hold.q.concat(list); hold.why = !data.cur ? 'holdNoBin' : 'holdLock'; saveHold();
+    beep(false); setAndon('ng', t('holdNow',{n:hold.q.length, why:t(hold.why)})); render(); return;
+  }
+  let ok = 0, bad = 0, keys = keysAll;
+  for (const raw of list){
+    const qr = toHalf(raw.replace(/[\r\n]+$/,''));
+    if (!qr.trim()) continue;
+    const r = judge(qr, keys);
+    if (r.ng){ addNg(r.ng, r.p, r.q, r.keys); bad++; if (r.keys) keys = []; }
+    else { data.scans.push(r.rec); ok++; }
+  }
+  saveData(); beep(bad === 0);
+  setAndon(bad ? 'ng' : 'ok', t(bad ? 'batchDoneNg' : 'batchDone', {b:data.cur, n:ok+bad, ok, ng:bad}));
+  render();
+}
+// 読み方の切り替え
+function setMode(m){
+  set.mode = m; saveSet(); recvN = 0;
+  setAndon('', t(m === 'batch' ? 'batchOn' : 'realOn'));
+  render(); focusScan(true);
+}
+$('mReal').onclick = () => setMode('real');
+$('mBatch').onclick = () => setMode('batch');
+// カーソルが読み取り欄にあるか（蓄積の転送で文字を落とさないため）
+const editingOther = () => { const a = document.activeElement; return a && a !== $('scanBox') && a.matches && a.matches('input,select,textarea,[contenteditable]'); };
+const modalOpen = () => !!document.querySelector('.modal.show');
+function drawBatch(){
+  document.body.classList.toggle('batch', isBatch());
+  $('mReal').classList.toggle('on', !isBatch());
+  $('mBatch').classList.toggle('on', isBatch());
+  const bb = $('batchBar');
+  if (isBatch()){
+    const focused = document.activeElement === $('scanBox');
+    if (recvN) { bb.className = 'recv'; bb.textContent = t('batchRecv',{n:recvN}); }
+    else if (!focused) { bb.className = 'lost'; bb.textContent = t('batchLost'); }
+    else if (!data.cur) { bb.className = 'wait'; bb.textContent = t('batchNoBin'); }
+    else { bb.className = 'ready'; bb.textContent = t('batchReady',{b:data.cur+t('bin')}); }
+  }
+  // 保留
+  const hb = $('holdBox'), n = hold.q.length;
+  hb.classList.toggle('show', n > 0 && !set.view);
+  if (n){
+    $('holdMsg').textContent = t('holdMsg',{n, why:t(hold.why||'holdNoBin'), d:dLabel(data.date)});
+    const can = data.cur && canScan();
+    $('btnHoldIn').disabled = !can;
+    $('btnHoldIn').textContent = can ? t('holdIn',{n, b:data.cur+t('bin')}) : t('holdInNo');
+  }
+}
+$('batchBar').onclick = () => focusScan(true);
+$('btnHoldIn').onclick = () => {
+  if (!hold.q.length || !data.cur || !canScan()) return;
+  if (!confirm(t('holdInQ',{n:hold.q.length, b:data.cur, d:dLabel(data.date)}))) return;
+  const list = hold.q; hold = {q:[], why:''}; saveHold(); batchIn(list); focusScan();
+};
+$('btnHoldDel').onclick = () => {
+  if (!confirm(t('holdDelQ',{n:hold.q.length}))) return;
+  hold = {q:[], why:''}; saveHold(); render(); focusScan();
+};
+$('scanBox').addEventListener('focus', () => drawBatch());
+$('scanBox').addEventListener('blur', () => {
+  drawBatch();
+  // 蓄積モードでは、ほかの入力欄・設定の画面でなければ、すぐ読み取り欄へ戻す
+  if (isBatch()) setTimeout(() => { if (!modalOpen() && !editingOther() && !document.hidden) focusScan(); drawBatch(); }, 0);
+});
+// 念のため0.7秒ごとにも確かめる（タップ・スクロール・ほかの画面から戻ったときなど）
+setInterval(() => { if (isBatch() && !document.hidden && !modalOpen() && !editingOther() && document.activeElement !== $('scanBox')) focusScan(); drawBatch(); }, 700);
+// 読み取り欄の外に文字が来たら、その文字から読み取り欄へ入れる（ほかの入力欄に入れているときは除く）
+window.addEventListener('keydown', e => {
+  if (!isBatch() || modalOpen() || editingOther()) return;
+  if (document.activeElement === $('scanBox')) return;
+  if (e.key === 'Enter'){ e.preventDefault(); focusScan(); onEnter(); return; }   // 欄の外に来た Enter も区切りとして数える
+  if (e.key && e.key.length === 1) focusScan();
+}, true);
 // テラのリーダー（キーボード入力）：Enterで確定（0.4秒待って続きが来なければ）。Enterが来ない設定でも 0.8秒止まれば確定。
 let timer;
 /* 日本語入力が入っていると、文字は「変換中」（下線つき）で入り、Enter はその確定に使われる。
@@ -929,23 +1101,36 @@ const isLongQr = v => v.startsWith('[)>');
 let enterPos = [];                                     // とちゅうで Enter が来た位置（読み取り欄の中身にはさわらない）
 function fireScan(){
   clearTimeout(timer); const b = $('scanBox'); let v = b.value;
-  for (const p of enterPos.slice().sort((x,y)=>y-x)) if (p > 0 && p < v.length) v = v.slice(0,p) + ' ' + v.slice(p);
-  enterPos = []; b.value = ''; onScan(v);
+  const pos = enterPos; enterPos = []; b.value = '';
+  if (isBatch()){ recvN = 0; batchIn(splitQr(v, pos)); drawBatch(); return; }   // 蓄積：Enter ごとに1枚
+  /* 2026-12-17h：リアルタイムのまま蓄積の転送をしても、まとめて届いたQRを1枚につなげない。
+     Enter で切った全部が、それぞれ品番の読めるQRなら、何枚かが一気に届いた（＝転送）として1枚ずつ読む。
+     （1枚のQRのとちゅうに Enter が来ただけなら、切った片方は品番が読めないので、今までどおり1枚につなげる） */
+  const parts = splitQr(v, pos);
+  if (parts.length >= 2 && parts.every(x => extractPart(toHalf(x)))){ batchIn(parts); if (!/^(ng)$/.test($('andon').className)) setAndon('ok', $('andon').textContent + '　' + t('autoBatch',{n:parts.length})); return; }
+  for (const p of pos.slice().sort((x,y)=>y-x)) if (p > 0 && p < v.length) v = v.slice(0,p) + ' ' + v.slice(p);
+  onScan(v);
 }
 $('scanBox').addEventListener('compositionstart', () => { composing = true; });
 $('scanBox').addEventListener('compositionend', () => {
   composing = false;
-  if (enterPending){ enterPending = false; clearTimeout(timer); timer = setTimeout(fireScan, isLongQr($('scanBox').value) ? LONG_MS : ENTER_MS); }
+  if (enterPending){ enterPending = false; clearTimeout(timer);
+    if (isBatch()){ const b = $('scanBox'); if (b.value && !enterPos.includes(b.value.length)){ enterPos.push(b.value.length); recvN++; } timer = setTimeout(fireScan, BATCH_MS); return; }
+    timer = setTimeout(fireScan, isLongQr($('scanBox').value) ? LONG_MS : ENTER_MS); }
 });
 $('scanBox').addEventListener('keydown', e => {
   if (e.key==='Enter' || e.keyCode===13){
     if (e.isComposing || composing){ enterPending = true; return; }   // 変換中：確定を待つ
-    e.preventDefault();
-    const b = $('scanBox'); if (!b.value) return;
-    if (!enterPos.includes(b.value.length)) enterPos.push(b.value.length);
-    clearTimeout(timer); timer = setTimeout(fireScan, isLongQr(b.value) ? LONG_MS : ENTER_MS);   // 続きが来なければ確定
+    e.preventDefault(); onEnter();
   }
 });
+function onEnter(){
+  const b = $('scanBox'); if (!b.value) return;
+  if (!enterPos.includes(b.value.length)){ enterPos.push(b.value.length); if (isBatch()){ recvN++; drawBatch(); } }
+  clearTimeout(timer);
+  // 蓄積：届き終わるまで（BATCH_MS 止まるまで）待ってから、まとめて読む
+  timer = setTimeout(fireScan, isBatch() ? BATCH_MS : isLongQr(b.value) ? LONG_MS : ENTER_MS);   // 続きが来なければ確定
+}
 /* 2026-12-16：テラのリーダーは、QRの中の目に見えない区切り文字（GS・RS・EOT など）を「Ctrl＋キー」で送る。
    Chrome がそれを「タブの切り替え・新しいタブ（Ctrl+Tab・Ctrl+T など）」と受け取り、誤品照合のタブへ飛んでいた。
    この画面では Ctrl つきのキーと Tab の「ブラウザの動き」だけを止める。
@@ -992,6 +1177,7 @@ window.addEventListener('focus', () => setTimeout(focusScan, 0));
 $('scanBox').addEventListener('input', e => {
   clearTimeout(timer);
   const v0 = e.target.value;
+  if (isBatch()){ timer = setTimeout(fireScan, BATCH_MS); return; }   // 蓄積：届き終わったらまとめて読む
   timer = setTimeout(()=>{
     const b = e.target; if (b.value.length < 60 && !enterPos.length) return;
     if (composing){ b.blur(); setTimeout(() => { composing = false; enterPending = false; fireScan(); focusScan(); }, 30); return; }   // 変換中のまま止まった：欄を離れて確定させてから読む
