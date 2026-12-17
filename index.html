@@ -153,6 +153,39 @@
   #acBack{display:none;margin:6px 0 0;font-size:17px;padding:8px 12px;border-radius:10px;border:2px solid var(--base);background:#fff;font-weight:bold}
   #acBack.show{display:inline-block}
   #acNote{font-size:13px;color:#555;margin:6px 0 0}
+  /* 入荷数の入力パネル（手袋でも押せる大きさ・2026-12-17g） */
+  #apBox{margin:8px 0 14px;padding:10px;border:3px solid #1f5fd0;border-radius:14px;background:#f4f7ff}
+  #apBox h3{margin:0 0 8px;font-size:22px}
+  #apBins{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+  #apBins button{min-height:84px;font-size:28px;font-weight:bold;border:4px solid var(--base);border-radius:14px;background:#fff;line-height:1.1}
+  #apBins button small{display:block;font-size:16px;margin-top:4px;border-radius:6px;padding:2px 0}
+  #apBins button.none{opacity:.35}
+  #apBins button.todo small{background:#d5dae3;color:#222}
+  #apBins button.eq small{background:var(--ok);color:#fff}
+  #apBins button.df small{background:var(--ng);color:#fff}
+  #apBins button.on{background:var(--base);color:#fff;box-shadow:0 0 0 5px #9db4ff}
+  #apMain{display:none;margin-top:12px;gap:12px;flex-wrap:wrap;align-items:flex-start}
+  #apMain.show{display:flex}
+  #apRows{flex:1 1 300px;display:flex;flex-direction:column;gap:8px}
+  #apRows button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:76px;padding:8px 14px;border:3px solid var(--line);border-radius:12px;background:#fff;text-align:left}
+  #apRows button .p{font-size:24px;font-weight:bold;word-break:break-all}
+  #apRows button .p small{display:block;font-size:15px;color:#7a5b00}
+  #apRows button .n{font-size:18px;white-space:nowrap;text-align:right}
+  #apRows button .n b{display:inline-block;min-width:64px;font-size:34px;text-align:center;border-radius:8px;padding:0 6px;margin-left:6px;background:#eef1f6}
+  #apRows button.eq .n b{background:var(--ok);color:#fff}
+  #apRows button.lt .n b{background:var(--ng);color:#fff}
+  #apRows button.gt .n b{background:var(--warn);color:#222}
+  #apRows button.sel{border:5px solid #1f5fd0;background:#e7eefc}
+  #apPad{flex:0 1 340px;min-width:280px}
+  #apShow{background:#fff;border:3px solid #1f5fd0;border-radius:12px;padding:8px 12px;margin-bottom:8px}
+  #apShow .p{font-size:22px;font-weight:bold;word-break:break-all}
+  #apShow .row2{display:flex;justify-content:space-between;align-items:center;font-size:18px}
+  #apShow .v{font-size:54px;font-weight:bold;min-width:120px;text-align:right;color:#1f3a7a}
+  #apKeys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  #apKeys button{min-height:84px;font-size:36px;font-weight:bold;border:3px solid var(--base);border-radius:14px;background:#fff}
+  #apKeys button.sm{font-size:22px}
+  #apKeys button.ok{grid-column:span 3;background:var(--ok);color:#fff;border-color:var(--ok);font-size:30px}
+  #apDone{font-size:20px;font-weight:bold;color:var(--ok);padding:6px 0}
   #arrInfo{font-size:18px;margin-bottom:8px;line-height:1.6}
   #arrInfo .dt{font-size:22px;font-weight:bold}
   #arrTable th{white-space:nowrap}
@@ -175,7 +208,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-17f <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-17g <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -255,6 +288,24 @@
       <p id="acNote" data-t="acNote"></p>
     </div>
     <div id="arrInfo"></div>
+    <!-- 入荷数の入力パネル（2026-12-17g）：便を押す → 品番を1つずつ、大きい数字ボタンで入れる -->
+    <div id="apBox" class="noView">
+      <h3 data-t="apTitle">入荷数の入力（入荷した便を押す）</h3>
+      <div id="apBins"></div>
+      <div id="apMain">
+        <div id="apRows"></div>
+        <div id="apPad">
+          <div id="apShow"></div>
+          <div id="apKeys">
+            <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+            <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+            <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+            <button data-k="bs" class="sm" data-t="apBs">1字消す</button><button data-k="0">0</button><button data-k="eq" class="sm" data-t="apEq">＝予定</button>
+            <button data-k="ok" class="ok" data-t="apOk">決定 → 次へ</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div style="overflow:auto"><table id="arrTable"></table></div>
     <div class="row noView" id="arrTools" style="margin-top:10px">
       <input id="arrAdd" autocomplete="off" data-tp="arrAddPh" placeholder="予定にない品番">
@@ -306,7 +357,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-17f
+   購入かんばん 便別集計  ver 2026-12-17g
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -314,7 +365,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-17f';
+const VER = '2026-12-17g';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -373,7 +424,7 @@ const T2 = {
    kana:'日本語入力（かな）になっています。読めません。タブレットの日本語入力を切って（半角／英数）、もう一度読んでください',arrTitle:'入荷確認（振出し → 入荷）',arrInfo:'入荷日 {d} ← 振出し日 {f}（前の稼働日の同じ便）',arrLoading:'振出しのデータを読み込み中…',arrNoPlan:'振出し日 {f} のデータが見つかりません（予定0として表示）',arrErr:'振出しのデータを読み込めませんでした：{e}',
    arrLock:'今日ではない日は見るだけです。入力するときは上の「この日に読む」を押してください',arrFill:'＝予定',arrPlan:'予定',arrAct:'実績',arrDiff:'差',arrCum:'今月の差の累計',arrWhy:'理由',arrLeft:'未入力 {n}マス',arrAllDone:'全部入力済み',
    arrAddPh:'予定にない品番',arrAddBtn:'＋ 品番を追加',arrAddBad:'品番の形がちがいます',arrNote:'各マスの上の小さい数字＝予定（前の稼働日に振出した枚数）。下の欄に実際に入荷した枚数を入れる。緑＝予定どおり・赤＝足りない・黄＝多い。「＝予定」でその便の空欄を予定どおりにできる。',
-   arrFillQ:'{b}便の空欄を、予定どおりの枚数で埋めますか？',acBack:'作業日（{d}）の入荷にもどす',acNote:'数字＝その日の入荷予定の枚数（前の稼働日の振出し）。緑＝入力済み・予定どおり／赤＝入力済み・差あり／灰＝まだ入力していない／青＝これから入荷。日を押すと、その日の入荷確認を出す（上の作業日は変わらない）',arrLockOther:'過去の日なので見るだけです。入力するときは、上の作業日をその日にして「この日に読む」を押してください',why:['','遅れ','分納','前倒し','誤品','その他'],arrNone:'この日の入荷予定はありません'},
+   arrFillQ:'{b}便の空欄を、予定どおりの枚数で埋めますか？',apTitle:'入荷数の入力（入荷した便を押す）',apBs:'1字消す',apEq:'＝予定',apOk:'決定 → 次へ',apPlan:'予定',apAct:'実績',apNone:'この便の入荷予定はありません（予定外は下の「＋品番を追加」）',apAll:'✔ この便は全部入力しました',apEnter:'数字を押してください',acBack:'作業日（{d}）の入荷にもどす',acNote:'数字＝その日の入荷予定の枚数（前の稼働日の振出し）。緑＝入力済み・予定どおり／赤＝入力済み・差あり／灰＝まだ入力していない／青＝これから入荷。日を押すと、その日の入荷確認を出す（上の作業日は変わらない）',arrLockOther:'過去の日なので見るだけです。入力するときは、上の作業日をその日にして「この日に読む」を押してください',why:['','遅れ','分納','前倒し','誤品','その他'],arrNone:'この日の入荷予定はありません'},
  id:{reload:'Muat ulang',viewMsg:'Hanya lihat (kantor) — data dari Drive {t}',viewLoading:'Memuat dari Drive…',viewNone:'Tidak ada data di Drive untuk hari ini',viewErr:'Gagal memuat: {e}',cloudOk:'☁ Tersimpan di Drive',cloudWait:'☁ Menyimpan…',cloudPend:'☁ Menunggu {n} hari',cloudNg:'☁ Gagal simpan ke Drive (dicoba lagi otomatis)',
    kana:'Input Jepang (kana) aktif. Matikan input Jepang (alfanumerik) lalu baca lagi',arrTitle:'Cek kedatangan (pesan → datang)',arrInfo:'Tanggal datang {d} ← tanggal pesan {f}',arrLoading:'Memuat data pesanan…',arrLock:'Bukan hari ini: hanya lihat. Tekan "Baca di hari ini" untuk mengisi',arrFill:'=Rencana',arrPlan:'Rencana',arrAct:'Aktual',arrDiff:'Selisih',arrCum:'Akumulasi bulan ini',arrWhy:'Alasan',arrLeft:'Belum diisi {n}',arrAllDone:'Semua terisi',arrAddBtn:'+ Tambah part',arrAddPh:'Part di luar rencana',
    arrNote:'Angka kecil = rencana (dipesan hari kerja sebelumnya). Isi jumlah kanban yang datang. Hijau=sesuai, merah=kurang, kuning=lebih.',arrFillQ:'Isi kolom kosong Bin {b} sesuai rencana?',why:['','Terlambat','Sebagian','Lebih awal','Salah part','Lainnya']},
@@ -382,7 +433,7 @@ const T2 = {
    arrNote:'Maliit na numero = plano. Ilagay ang dumating na kanban. Berde=tama, pula=kulang, dilaw=sobra.',arrFillQ:'Punan ang Bin {b} ayon sa plano?',why:['','Huli','Hati','Maaga','Maling part','Iba pa']},
  en:{reload:'Reload',viewMsg:'View only (office) — data from Drive {t}',viewLoading:'Loading from Drive…',viewNone:'No data in Drive for this day',viewErr:'Could not load: {e}',viewNoGas:'Enter the GAS URL and passphrase in settings',liveTitle:'Floor status',liveAt:'updated {t} (every 5 s)',liveNone:'No scans yet today or next work day ({d})',liveTh:['Device','Work day','Bin','In this bin','Last scan','Status',''],liveOn:'Scanning',liveIdle:'Stopped ({m} min ago)',liveOff:'Not scanning',liveDone:'Bin {b} sent',liveToday:'Today',liveDay:'for {d}',liveSee:'Show this day',liveRecentT:'Latest kanban (newest first)',liveRTh:['Time','Work day','Bin','Part No.','Device'],liveNgT:'Errors (last 30 min)',liveBin:'Scanning',viewOld:'GAS does not match this version (GAS ver: {v}). Redeploy GAS ver 2026-12-17b or check the GAS URL',viewBadJson:'Cannot read the GAS reply. Check that the deployment is open to anyone and the URL ends with /exec',cloudOk:'☁ Saved to Drive',cloudWait:'☁ Saving…',cloudPend:'☁ Waiting {n} day(s)',cloudNg:'☁ Cannot save to Drive (retrying)',
    setView:'View only (office PC): no scanning or input, just view Drive data',setHol:'Holidays besides weekends: tap = holiday (red), tap again to undo',holList:'Holidays: {l}',holNone:'No holidays (weekends are off)',arrExtra:'Not planned',calNote:'Green=sent, yellow=not sent (number=kanban). "In"=arrivals entered (red=difference).',
-   kana:'Japanese input (kana) is on. Turn off Japanese input (alphanumeric) and scan again',arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',acBack:'Back to arrivals of the work day ({d})',acNote:'Number = planned kanban (ordered on the previous work day). Green=entered, as planned / red=entered, different / gray=not entered / blue=coming. Tap a day to show its arrival check (the work day above does not change)',arrLockOther:'Past day: view only. To enter, set the work day above to that day and press "Scan on this day"',arrAddBad:'Invalid part number',
+   kana:'Japanese input (kana) is on. Turn off Japanese input (alphanumeric) and scan again',arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',apTitle:'Enter arrivals (tap the bin that arrived)',apBs:'Del',apEq:'=Plan',apOk:'OK → next',apPlan:'Plan',apAct:'Actual',apNone:'No plan for this bin (use "+ Add part" below)',apAll:'✔ All entered for this bin',apEnter:'Press the numbers',acBack:'Back to arrivals of the work day ({d})',acNote:'Number = planned kanban (ordered on the previous work day). Green=entered, as planned / red=entered, different / gray=not entered / blue=coming. Tap a day to show its arrival check (the work day above does not change)',arrLockOther:'Past day: view only. To enter, set the work day above to that day and press "Scan on this day"',arrAddBad:'Invalid part number',
    arrNote:'Small number = plan (ordered on the previous work day). Enter the kanban that arrived. Green=OK, red=short, yellow=over. "=Plan" fills the empty cells of that bin.',arrFillQ:'Fill empty cells of Bin {b} with the plan?',why:['','Late','Partial','Early','Wrong part','Other'],arrNone:'No arrivals planned for this day'}
 };
 for (const k in T2) Object.assign(T[k], T2[k]);
@@ -1147,8 +1198,66 @@ function renderArr(){
   info += `<div class="legend" style="margin-top:4px"><span style="background:#e3f5e8">＝</span><span style="background:#fde8e8">−</span><span style="background:#fff6cc">＋</span><span style="background:#eef1f6">${lang==='ja'?'未入力':'—'}</span></div>`;
   $('arrInfo').innerHTML = info;
   $('arrTools').style.display = edit ? '' : 'none';
+  renderArrPad(edit, nb);
   if (keep){ const el = $('arrTable').querySelector(`input[data-ap="${CSS.escape(keep.split('|')[0])}"][data-ab="${keep.split('|')[1]}"]`); if (el){ el.focus({preventScroll:true}); el.select(); } }
 }
+/* ---------- 入荷数の入力パネル（2026-12-17g） ----------
+   手袋で押せるよう、便ボタン・品番・数字ボタンを大きくする。便を押す → その便の品番が並ぶ → 数字を押して「決定」で次の品番へ。 */
+let apBin = 0, apP = '', apBuf = '', apFor = '';
+function apRowsOf(b){                                  // その便に出す品番：予定がある・実績を入れた・予定外で追加した
+  const ad = AD(), act = (ad.arr && ad.arr.act) || {};
+  return arrRows().filter(p => ((plan.rows.get(p)||[])[b] || 0) > 0 || (act[p] && (act[p][b] !== undefined || !Object.keys(act[p]).length)));
+}
+function apNext(b, after){                             // 次に入れる品番（まだ入れていないもの。無ければ次の行）
+  const rows = apRowsOf(b), act = (AD().arr && AD().arr.act) || {}, i = rows.indexOf(after);
+  const rest = rows.slice(i+1).concat(rows.slice(0, i+1));
+  return rest.find(p => !(act[p] && act[p][b] !== undefined)) || '';
+}
+function renderArrPad(edit, nb){
+  const box = $('apBox'); box.style.display = edit ? '' : 'none'; if (!edit) return;
+  const ad = AD(), act = (ad.arr && ad.arr.act) || {};
+  if (apFor !== ad.date){ apFor = ad.date; apBin = 0; apP = ''; apBuf = ''; }
+  let h = '';
+  for (let b=1; b<=nb; b++){
+    const rows = apRowsOf(b); let pv = 0, av = 0, done = 0, diff = false;
+    for (const p of rows){ const x = (plan.rows.get(p)||[])[b] || 0, y = act[p] && act[p][b]; pv += x; if (y !== undefined){ av += y; done++; if (y !== x) diff = true; } }
+    const cls = !rows.length ? 'none' : done < rows.length ? 'todo' : diff ? 'df' : 'eq';
+    h += `<button class="${cls} ${b===apBin?'on':''}" data-apb="${b}">${b}${t('bin')}<small>${t('apPlan').slice(0,1)}${pv}${done ? ' / '+t('apAct').slice(0,1)+av : ''}</small></button>`;
+  }
+  $('apBins').innerHTML = h;
+  $('apMain').className = apBin ? 'show' : '';
+  if (!apBin) return;
+  const rows = apRowsOf(apBin);
+  if (apP && !rows.includes(apP)) apP = '';
+  $('apRows').innerHTML = rows.length ? rows.map(p => {
+    const x = (plan.rows.get(p)||[])[apBin] || 0, y = act[p] && act[p][apBin], extra = !plan.rows.has(p);
+    const cls = y === undefined ? '' : y === x ? 'eq' : y < x ? 'lt' : 'gt';
+    return `<button class="${cls} ${p===apP?'sel':''}" data-app="${esc(p)}"><span class="p">${esc(p)}${extra ? `<small>⚠ ${t('arrExtra')}</small>` : ''}</span><span class="n">${t('apPlan')} ${x}<b>${y ?? '―'}</b></span></button>`;
+  }).join('') + (rows.every(p => act[p] && act[p][apBin] !== undefined) ? `<div id="apDone">${t('apAll')}</div>` : '')
+  : `<div class="lvNone">${t('apNone')}</div>`;
+  const x = apP ? ((plan.rows.get(apP)||[])[apBin] || 0) : 0, y = apP && act[apP] ? act[apP][apBin] : undefined;
+  $('apShow').innerHTML = apP ? `<div class="p">${apBin}${t('bin')}　${esc(apP)}</div><div class="row2"><span>${t('apPlan')} <b style="font-size:28px">${x}</b></span><span class="v">${apBuf !== '' ? esc(apBuf) : (y ?? '')}</span></div>`
+    : `<div class="row2">${t('apEnter')}</div>`;
+  $('apPad').style.opacity = apP ? '' : '.4';
+}
+$('apBins').addEventListener('click', e => { const b = e.target.closest('button[data-apb]'); if (!b || !arrEdit()) return;
+  apBin = +b.dataset.apb; apBuf = ''; apP = apNext(apBin, '') || apRowsOf(apBin)[0] || ''; renderArr(); });
+$('apRows').addEventListener('click', e => { const b = e.target.closest('button[data-app]'); if (!b || !arrEdit()) return;
+  apP = b.dataset.app; apBuf = ''; renderArr(); });
+$('apKeys').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b || !arrEdit() || !apBin || !apP) return;
+  const k = b.dataset.k;
+  if (/^\d$/.test(k)){ if (apBuf.length < 3) apBuf = (apBuf === '0' ? '' : apBuf) + k; }
+  else if (k === 'bs') apBuf = apBuf.slice(0, -1);
+  else if (k === 'eq') apBuf = String((plan.rows.get(apP)||[])[apBin] || 0);
+  else if (k === 'ok'){
+    const a = arrObj();
+    if (apBuf !== ''){ if (!a.act[apP]) a.act[apP] = {}; a.act[apP][apBin] = Math.min(999, parseInt(apBuf, 10) || 0); arrCommit(); }
+    else if (!(a.act[apP] && a.act[apP][apBin] !== undefined)) return;   // 何も入れずに決定は、何もしない
+    apBuf = ''; apP = apNext(apBin, apP);
+  }
+  renderArr();
+});
 function arrObj(){ const ad = AD(); if (!ad.arr) ad.arr = {}; const a = ad.arr; a.from = a.from || plan.from; a.act = a.act || {}; a.why = a.why || {}; return a; }
 function arrCommit(){ const a = arrObj(); a.plan = planObj(plan.rows); a.df = arrDf(); a.at = new Date().toLocaleString('ja-JP'); saveArr(); }
 function arrSet(inp){                                   // 入力欄の値を data に入れる（変わっていなければ何もしない）
