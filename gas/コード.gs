@@ -1,5 +1,5 @@
 /**
- * 購入かんばん 便別集計 — 受け取り用 GAS（ver 2026-12-17b）
+ * 購入かんばん 便別集計 — 受け取り用 GAS（ver 2026-12-22）
  *
  * できること
  *   ① タブレットから届いた Excel を Googleドライブに保存して、Gmail で送る（前の版と同じ）
@@ -9,6 +9,10 @@
  *   ④ カレンダー用に、日ごとの枚数などの一覧と休日を返す（action: 'list'）
  *   ⑤ 休日を保存する（action: 'hol'）… タブレットの⚙設定のカレンダーで押した日
  *   ⑥ 入荷確認の予実を、スプレッドシート「入荷予実」に1行ずつためる（②のときに一緒に書く）
+ *   ⑦ 2026-12-22：手書きの「引取実績」の紙の写真を Gemini（GoogleのAI）で読み、その日の列の枚数を返す（action: 'ocr'）
+ *      写真はドライブの「購入かんばん便別集計／入荷の紙」に残す（あとで確かめられるように）
+ *      ※ Gemini の APIキーは、このファイルには書かない。Apps Script の「プロジェクトの設定」→「スクリプト プロパティ」に
+ *        プロパティ GEMINI_KEY ＝ APIキー を追加する（公開リポジトリに載せないため）
  *
  * データの置き場所：マイドライブ／購入かんばん便別集計／データ／2026-12-16.json（1日1ファイル）
  *                   マイドライブ／購入かんばん便別集計／入荷予実（スプレッドシート）
@@ -25,8 +29,10 @@ const SETTING = {
   EXTRA_TO: [],     // 社外でも送ってよいアドレス（試験用。終わったら [] に戻す）
   HOLIDAYS: '2026-12-26〜2027-01-05',      // 休日の初めの値（タブレットの⚙設定で押して変えると、そちらが使われる）
   SHEET_NAME: '入荷予実',                  // 予実をためるスプレッドシートの名前
+  GEMINI_MODEL: 'gemini-2.5-flash',        // 手書きの紙を読むAIのモデル（使えなくなったら新しい名前に変える）
+  PHOTO_FOLDER: '入荷の紙',                 // 撮った紙の写真を残すフォルダ名
 };
-const VER = '2026-12-17b';
+const VER = '2026-12-22';
 
 function doGet(e) {
   // 接続テスト用
@@ -40,6 +46,7 @@ function doPost(e) {
     if (p.action === 'save') return json_(saveDay_(p));
     if (p.action === 'get')  return json_(getDay_(p.date, p.since));
     if (p.action === 'list') return json_(listDays_());
+    if (p.action === 'ocr')  return json_(ocr_(p));
     if (p.action === 'hol') {
       PropertiesService.getScriptProperties().setProperty('hol', String(p.hol || '').slice(0, 8000));
       return json_({ ok: true });
@@ -262,6 +269,66 @@ function dataFolder_() {
   return f;
 }
 
+/* ---------- ⑦ 手書きの「引取実績」の紙を読む（2026-12-22） ----------
+   表のつくり：左に便（1便〜10便）、各便に品番が5行（印刷）。上に日付 1〜31。マスに手書きでかんばんの枚数。
+   その日の列だけを読み、便×品番ごとに {bin, part, n（空欄は null）, sure（迷ったら false）, memo} を返す。 */
+function ocr_(p) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+  if (!apiKey) return { ok: false, error: 'GEMINI_KEY が未設定です（Apps Script の「プロジェクトの設定」→「スクリプト プロパティ」に GEMINI_KEY を追加）' };
+  const day = parseInt(p.day, 10);
+  if (!(day >= 1 && day <= 31) || !p.image) return { ok: false, error: '日付か写真がありません' };
+  const bytes = Utilities.base64Decode(p.image);
+  // 写真を残す（どの写真から読んだか、あとで確かめられるように）
+  let photo = '';
+  try {
+    const top = folder_(), it = top.getFoldersByName(SETTING.PHOTO_FOLDER);
+    const f = it.hasNext() ? it.next() : top.createFolder(SETTING.PHOTO_FOLDER);
+    const name = String(p.date || '').replace(/[^0-9-]/g, '') + '_' + Utilities.formatDate(new Date(), 'Asia/Tokyo', 'HHmmss') + '.jpg';
+    photo = f.createFile(Utilities.newBlob(bytes, 'image/jpeg', name)).getUrl();
+  } catch (e) {}
+  const parts = Array.isArray(p.parts) ? p.parts.slice(0, 40).join('、') : '';
+  const prompt =
+    'これは購入かんばんの「引取実績」という手書きの表の写真です。\n' +
+    '表のつくり：左に便（1便〜' + (p.bins || 10) + '便）。各便に品番が数行（印刷された文字）。上に日付 1〜31 の列。' +
+    'マスの中に、手書きでかんばんの枚数（整数）が書いてあります。空欄は「書いていない」です。\n' +
+    (parts ? '品番の例：' + parts + '\n' : '') +
+    '【' + day + '日】の列だけを読んでください。列は表の上の日付の数字で探し、となりの列とまちがえないこと。\n' +
+    '手書きの数字はマスの線をまたいだり、となりのマスにはみ出したりします。どの列のマスかは、数字の書き始めの位置と、上の日付の列の線で決めてください。\n' +
+    'すべての便×品番のマスを1つずつ返してください（空欄は n を null）。part は表に印刷された品番をそのまま。\n' +
+    '読みにくい・線で消してある・どちらの列か迷う・数字がはっきりしないときは sure を false にし、memo に理由を短く。\n' +
+    '写真が引取実績の表でない、または' + day + '日の列が見えないときは cells を空にして note に理由を書いてください。';
+  const body = {
+    contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: p.image } }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          day: { type: 'INTEGER' },
+          note: { type: 'STRING' },
+          cells: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+            bin: { type: 'INTEGER' }, part: { type: 'STRING' }, n: { type: 'INTEGER', nullable: true },
+            sure: { type: 'BOOLEAN' }, memo: { type: 'STRING' } }, required: ['bin', 'part', 'sure'] } }
+        },
+        required: ['cells']
+      }
+    }
+  };
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + SETTING.GEMINI_MODEL + ':generateContent';
+  const r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': apiKey },
+                                     payload: JSON.stringify(body), muteHttpExceptions: true });
+  const code = r.getResponseCode(), txt = r.getContentText();
+  if (code !== 200) {
+    let msg = txt; try { msg = JSON.parse(txt).error.message; } catch (e) {}
+    return { ok: false, error: 'Gemini：' + code + ' ' + String(msg).slice(0, 300), photo: photo };
+  }
+  let res;
+  try { res = JSON.parse(JSON.parse(txt).candidates[0].content.parts[0].text); }
+  catch (e) { return { ok: false, error: 'Gemini の返事が読めません', photo: photo }; }
+  return { ok: true, res: res, photo: photo, model: SETTING.GEMINI_MODEL };
+}
+
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -269,6 +336,7 @@ function json_(o) {
 /** 初回だけ手で実行：ドライブとGmailの許可を出すため */
 function testAuth() {
   folder_();
+  UrlFetchApp.fetch('https://generativelanguage.googleapis.com/', { muteHttpExceptions: true });   // 2026-12-22：外部（Gemini）への通信の許可
   dataFolder_();
   arrSheet_();
   GmailApp.getAliases();
