@@ -241,20 +241,28 @@
   #ocrDrop{display:none;margin-top:8px;padding:18px;border:4px dashed #1f5fd0;border-radius:14px;text-align:center;font-size:20px;font-weight:bold;color:#1f3a7a;background:#f4f7ff}
   body.view #ocrDrop,body.finePtr #ocrDrop{display:block}
   #ocrDrop.over,#arrCard.over #ocrDrop{background:#dfe8ff;border-color:var(--ok);color:#0a5c2a}
-  #mOcr .box{max-width:1100px;width:96vw}
+  /* 2026-12-22f：読み取り結果は横長いっぱいに出し、10便まで横にずらさず見える（左に写真・右に表） */
+  #mOcr .box{width:98vw;max-width:none;max-height:96vh;padding:12px 16px}
   #ocrState{font-size:20px;font-weight:bold;margin:6px 0;padding:10px;border-radius:10px;background:#eef1f6}
   #ocrState.ng{background:var(--ng);color:#fff} #ocrState.ok{background:#e3f6e8;color:#0a5c2a}
-  #ocrWrap{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
-  #ocrImg{max-width:340px;width:100%;border:2px solid var(--line);border-radius:8px}
-  #ocrTable{border-collapse:collapse}
-  #ocrTable th,#ocrTable td{border:1px solid var(--line);padding:3px;text-align:center}
-  #ocrTable td small{display:block;font-size:12px;color:#555}
-  #ocrTable input{width:54px;font-size:22px;padding:3px;text-align:center;border:2px solid var(--line);border-radius:6px}
+  #ocrWrap{display:grid;grid-template-columns:minmax(180px,22%) 1fr;gap:12px;align-items:start}
+  #ocrWrap.bigImg{grid-template-columns:50% 1fr}
+  #ocrImg{width:100%;max-height:80vh;object-fit:contain;border:2px solid var(--line);border-radius:8px;cursor:zoom-in}
+  #ocrWrap.bigImg #ocrImg{cursor:zoom-out}
+  #ocrTable{width:100%;table-layout:fixed;border-collapse:collapse}
+  #ocrTable th{font-size:18px;padding:4px 2px}
+  #ocrTable th:first-child{width:150px}
+  #ocrTable th,#ocrTable td{border:1px solid var(--line);padding:3px 2px;text-align:center}
+  #ocrTable td small{display:block;font-size:12px;color:#555;line-height:1.2;overflow:hidden;max-height:2.4em}
+  #ocrTable input{width:100%;box-sizing:border-box;font-size:26px;padding:8px 0;text-align:center;border:2px solid var(--line);border-radius:6px}
+  #ocrTable input:focus{border-color:#1f5fd0;background:#eef3ff;outline:none}
+  @media (orientation:portrait) and (max-width:900px){ #ocrWrap,#ocrWrap.bigImg{grid-template-columns:1fr} #ocrImg{max-height:30vh} }
   #ocrTable td.unsure{background:#fff6cc} #ocrTable td.unsure input{border:3px solid var(--warn)}
   #ocrTable td.chg input{border:3px solid #e07b00}
-  #ocrTable td.pn{white-space:nowrap;text-align:left;font-weight:bold}
-  #ocrTable td{min-width:68px}
+  #ocrTable td.pn{text-align:left;font-weight:bold;font-size:17px;word-break:break-all}
   #ocrNote{font-size:15px;color:#444;margin:6px 0}
+  #ocrBtns{position:sticky;bottom:-12px;background:#fff;padding:8px 0 4px;border-top:2px solid var(--line);display:flex;flex-wrap:wrap;gap:8px}   /* ボタンはいつも下に見える */
+  #ocrBtns .btn{margin:0;width:auto;flex:1 1 160px}
   #ocrPick{display:none} #mOcr.pick #ocrPick{display:block} #mOcr.pick #ocrWrap,#mOcr.pick #btnOcrGo,#mOcr.pick #btnOcrAgain,#mOcr.pick #btnOcrRepick{display:none}
   #ocrPickMsg{font-size:22px;font-weight:bold;color:#1f3a7a;margin:6px 0;white-space:pre-line}
   #ocrCv{display:block;width:100%;max-width:1000px;border:2px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair}
@@ -270,7 +278,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-22e <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-22f <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -441,11 +449,13 @@
   </div>
   <div id="ocrWrap"><img id="ocrImg" alt=""><div style="overflow:auto;flex:1"><table id="ocrTable"></table></div></div>
   <p id="ocrNote"></p>
+  <div id="ocrBtns">
   <button class="btn sub" id="btnOcrCancel" data-t="cancel">やめる</button>
   <button class="btn sub" id="btnOcrRetry" data-t="ocrRetry">撮り直す</button>
   <button class="btn sub" id="btnOcrAgain" data-t="ocrAgain">同じ写真でもう一度読む</button>
   <button class="btn sub" id="btnOcrRepick" data-t="ocrRepick">列を指し直す</button>
   <button class="btn main" id="btnOcrGo" data-t="ocrGo">この数で入れる</button>
+  </div>
 </div></div>
 
 <!-- 送信前の確認 -->
@@ -458,7 +468,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-22e
+   購入かんばん 便別集計  ver 2026-12-22f
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -466,7 +476,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-22e';
+const VER = '2026-12-22f';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -1790,7 +1800,7 @@ async function ocrRead(durl){
   const st = $('ocrState'); st.className = ''; st.textContent = t('ocrWait');
   try{
     $('ocrImg').src = durl; ocrLast = durl;
-    const j = await gasCall({action:'ocr', date:ad.date, day, bins:set.bins, parts:arrRows(), marked:true, image:durl.split(',')[1]});
+    const j = await gasCall({action:'ocr', date:ad.date, day, bins:set.bins, parts:[], marked:true,   /* 2026-12-22f：予定の品番を例として渡すと、紙にない品番までAIが返してしまったので渡さない */ image:durl.split(',')[1]});
     if (!j.res) throw Object.assign(new Error(t('ocrOldGas')), {gas:true});
     ocrRes = {date:ad.date, day, hdr:j.res.hdr, cells:(j.res.cells||[]).filter(c => c && c.bin >= 1 && c.bin <= 20 && c.part), note:j.res.note||'', photo:j.photo||''};
     if (!ocrRes.cells.some(c => c.n !== null && c.n !== undefined)){ st.className = 'ng'; st.textContent = t('ocrNone', {day, n:ocrRes.note}); drawOcr(); return; }
@@ -1806,7 +1816,8 @@ async function ocrRead(durl){
 const ocrPart = p => showPart(toHalf(String(p)).toUpperCase().replace(/\s+/g,''));
 function drawOcr(){
   const ad = AD(), act = (ad.arr && ad.arr.act) || {};
-  const parts = [...new Set([...plan.rows.keys(), ...ocrRes.cells.map(c => ocrPart(c.part))])].filter(p => PART_RE.test(p)).sort((a,b)=>a.localeCompare(b));
+  // 2026-12-22f：表に出すのは紙にのっている品番だけ（紙にない品番は読めないので、出しても空欄が並ぶだけ）
+  const parts = [...new Set(ocrRes.cells.map(c => ocrPart(c.part)))].filter(p => PART_RE.test(p)).sort((a,b)=>a.localeCompare(b));
   const nb = Math.max(set.bins, ...ocrRes.cells.map(c => c.bin));
   const cell = {}; for (const c of ocrRes.cells){ cell[ocrPart(c.part)+'|'+c.bin] = c; }
   const binHas = b => ocrRes.cells.some(c => c.bin === b && c.n !== null && c.n !== undefined);
@@ -1822,13 +1833,28 @@ function drawOcr(){
       let v = c && c.n !== null && c.n !== undefined ? c.n : (binHas(b) && onPaper.has(p) ? 0 : '');
       const cls = [c && !c.sure ? 'unsure' : '', v !== '' && old !== undefined && old !== v ? 'chg' : ''].join(' ');
       const tip = [c && c.memo ? c.memo : '', old !== undefined ? t('ocrPrev',{v:old}) : ''].filter(String).join(' / ');
-      h += `<td class="${cls}" title="${esc(tip)}"><small>${pv||''}</small><input type="number" min="0" max="999" inputmode="numeric" data-op="${esc(p)}" data-ob="${b}" value="${v}">${tip ? `<small>${esc(tip)}</small>` : ''}</td>`;
+      h += `<td class="${cls}" title="${esc(tip)}"><small>${pv||''}</small><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" data-op="${esc(p)}" data-ob="${b}" value="${v}">${tip ? `<small>${esc(tip)}</small>` : ''}</td>`;
     }
     h += '</tr>';
   }
   $('ocrTable').innerHTML = h + '</tbody>';
   $('ocrNote').textContent = t('ocrNoteT') + (ocrRes.note ? '　' + ocrRes.note : '');
 }
+/* 2026-12-22f：数字の欄。タブレットは押すと数字のキーボードが出る（上下の矢印は出さない）。
+   押したら中の数字を選んだ状態にする（そのまま打てば入れかわる）。数字以外は入らない。Enter で右（次）の欄へ */
+// 押した直後は中の数字を全部選ぶ（そのまま打てば入れかわる）。押すときに自分でカーソルを入れて選ぶので、指を離しても選びが消えない
+$('ocrTable').addEventListener('pointerdown', e => {
+  const i = e.target; if (!i.matches || !i.matches('input[data-op]') || i === document.activeElement) return;
+  e.preventDefault(); i.focus(); i.select();
+});
+$('ocrTable').addEventListener('focusin', e => { if (e.target.matches('input[data-op]')) e.target.select(); });
+$('ocrTable').addEventListener('input', e => { const i = e.target; if (!i.matches('input[data-op]')) return; const v = toHalf(i.value).replace(/[^0-9]/g, '').slice(0, 3); if (v !== i.value) i.value = v; });
+$('ocrTable').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches('input[data-op]')) return;
+  e.preventDefault(); const all = [...$('ocrTable').querySelectorAll('input[data-op]')], nx = all[all.indexOf(e.target) + 1];
+  if (nx) nx.focus(); else e.target.blur();
+});
+$('ocrImg').onclick = () => $('ocrWrap').classList.toggle('bigImg');   // 写真を押すと大きく（もう一度で戻る）
 $('btnOcrGo').onclick = async () => {
   if (!ocrRes || !ocrCan() || AD().date !== ocrRes.date){ alert(t('ocrLock')); return; }
   if (ocrRes.hdr && +ocrRes.hdr !== ocrRes.day && !confirm(t('ocrHdrQ', {h:ocrRes.hdr, day:ocrRes.day}))) return;
