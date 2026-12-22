@@ -244,6 +244,32 @@
   .legend span{display:inline-block;padding:2px 8px;border-radius:6px;margin-right:6px;font-size:14px}
   /* 引取実績の紙を撮って読む（2026-12-22） */
   #ocrRow{margin:6px 0 10px}
+  /* 2026-12-23e：振出と入荷の調査 */
+  .anaRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;font-size:17px}
+  .anaRow input{font-size:18px;padding:6px 8px;border:2px solid var(--line);border-radius:8px}
+  .anaRow input[data-push]{width:70px;text-align:center} .pushL{margin-right:18px;white-space:nowrap}
+  .anaRow .btn{width:auto;margin:0;padding:10px 16px;font-size:18px}
+  #anaState{font-weight:bold;margin:6px 0} #anaState.ok{color:var(--ok)} #anaState.ng{color:#c62828}
+  .anaRep{font-size:14px;line-height:1.45;color:#111;background:#fff}
+  .anaRep h3{font-size:18px;margin:4px 0 6px;border-bottom:3px solid #1f3a7a;padding-bottom:3px} .anaRep h3 small{font-size:12px;font-weight:normal;color:#444}
+  .anaRep h4{font-size:15px;margin:6px 0 3px;color:#1f3a7a}
+  .anaKpi{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0}
+  .anaKpi div{border:2px solid var(--line);border-radius:8px;text-align:center;font-size:11px;padding:3px} .anaKpi b{display:block;font-size:20px}
+  .anaT{border-collapse:collapse;width:100%;margin:4px 0;font-size:12.5px} .anaT th,.anaT td{border:1px solid #aab;padding:2px 4px;text-align:center} .anaT th{background:#e8edf6}
+  .anaT td:first-child{text-align:left;font-weight:bold;white-space:nowrap} .anaT td small{margin-left:4px;font-weight:normal;color:#7a5b00} .anaT tr.push td{background:#fff8e6}
+  .anaT.bins{table-layout:fixed;width:100%} .anaT.bins td:first-child,.anaT.bins th{text-align:center;white-space:nowrap} .anaT.bins tr>*:first-child{width:44px}
+  .anaCols{display:grid;grid-template-columns:1fr 1fr;gap:12px} .anaCols ul,.anaCols ol,.anaLetter ol{margin:2px 0;padding-left:20px} .anaCols li{margin:2px 0}
+  .anaCols li.ng{color:#b71c1c} .anaCols li.warn{color:#8a5a00} .anaCols li.ok{color:#1e7a3a}
+  .anaLetter{border:2px solid #333;border-radius:4px;padding:8px 12px;margin-top:8px;font-size:13px} .anaLetter p{margin:3px 0}
+  .anaLetter .r{text-align:right} .anaLetter .c{text-align:center} .anaLetter h4{font-size:16px;color:#111}
+  #anaPrintBox{display:none;width:190mm}
+  #anaPrintBox.measure{display:block;position:absolute;left:-9999px;top:0}
+  @page{size:A4 portrait;margin:10mm}
+  @media print{
+    body.anaPrint > *{display:none!important}
+    body.anaPrint{background:#fff!important;padding:0!important;margin:0!important}
+    body.anaPrint #anaPrintBox{display:block!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
   #ocrRow .btn{font-size:24px}
   #ocrDrop{display:none;margin-top:8px;padding:18px;border:4px dashed #1f5fd0;border-radius:14px;text-align:center;font-size:20px;font-weight:bold;color:#1f3a7a;background:#f4f7ff}
   body.view #ocrDrop,body.finePtr #ocrDrop{display:block}
@@ -285,7 +311,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-23d <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-23e <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -407,6 +433,19 @@
     </div>
     <p class="note" data-t="arrNote">各マスの上の小さい数字＝予定（前の稼働日に振出した枚数）。下の欄に実際に入荷した枚数を入れる。緑＝予定どおり・赤＝足りない・黄＝多い。「＝予定」でその便の空欄を予定どおりにできる。</p>
   </div>
+
+  <!-- 2026-12-23e：振出と入荷のちがいを調べる（対策案・客先依頼書） -->
+  <div class="card" id="anaCard">
+    <h2>🔍 振出と入荷のちがいを調べる（対策案・客先依頼書）</h2>
+    <div class="anaRow"><b>期間</b> <input type="date" id="anaFrom"> 〜 <input type="date" id="anaTo">
+      <button class="btn sub" id="btnAnaThis">今月</button><button class="btn sub" id="btnAnaLast">先月</button>
+      <button class="btn main" id="btnAna">調べる</button></div>
+    <div class="anaRow"><b>依頼書の宛先</b> <input id="anaCo" placeholder="客先の会社名"> 御中　<b>差出人</b> <input id="anaMe" placeholder="会社名・部署・担当"></div>
+    <div class="anaRow"><b>押し込みの1日の設定数</b> <span id="anaPush"></span><small>（空欄なら、期間の中央値を基準に見る）</small></div>
+    <div id="anaState"></div>
+    <div id="anaOut"></div>
+    <div class="anaRow" id="anaBtns" style="display:none"><button class="btn main" id="btnAnaPrint">🖨 印刷（A4縦1枚）</button><button class="btn sub" id="btnAnaXlsx">📊 Excelに保存</button></div>
+  </div>
 </main>
 
 <!-- 設定 -->
@@ -477,7 +516,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-23d
+   購入かんばん 便別集計  ver 2026-12-23e
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -485,7 +524,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-23d';
+const VER = '2026-12-23e';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -2236,6 +2275,240 @@ function zip(files){
   for (const a of all){ out.set(a,p); p+=a.length; }
   return out;
 }
+
+/* =========================================================
+   2026-12-23e：振出と入荷のちがいを調べる（対策案・客先依頼書）
+   期間の毎日について「前の稼働日の振出し（かんばん）」と「入荷」を便ごとに突き合わせ、
+   何が起きているか（数のちがい・便ずれ・前倒し/遅れ・かんばん無しの入荷・押し込み過多・未入力）を自動で判断する。
+   かんばんは「引取りの指示書」。指示どおりの数・便で入ること（後工程引取り）を目標に、
+   作業者がやること・客先へのお願い（依頼書）を作る。印刷は A4 縦 1 枚、Excel にも保存できる。
+   ========================================================= */
+const PUSH_PARTS = ['G9611-42010','G9611-30010'];        // 押し込み（毎日設定数が入る）：振出しとは比べず、入荷の数の動きを見る
+const KAN_PARTS = () => PAPER_ORDER.filter(p => !PUSH_PARTS.includes(p));
+const isWorkDay = d => { const w = new Date(d+'T00:00:00').getDay(); return w !== 0 && w !== 6 && !holSet().has(d); };
+const median = a => { if (!a.length) return 0; const s = [...a].sort((x,y)=>x-y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2; };
+const md = d => { const x = new Date(d+'T00:00:00'); return `${x.getMonth()+1}/${x.getDate()}`; };
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+let anaRes = null, anaBusy = false;
+set.ana = Object.assign({to:'', from:'', push:{}}, set.ana || {});
+
+function anaInit(){
+  const t0 = today(), m1 = t0.slice(0,8) + '01';
+  $('anaFrom').value = m1; $('anaTo').value = t0;
+  $('anaCo').value = set.ana.to || ''; $('anaMe').value = set.ana.from || '';
+  $('anaPush').innerHTML = PUSH_PARTS.map(p => `<label class="pushL">${esc(p)} <input type="text" inputmode="numeric" maxlength="4" data-push="${esc(p)}" value="${set.ana.push[p] ?? ''}" placeholder="—"> /日</label>`).join('');
+}
+$('anaCo').onchange = () => { set.ana.to = $('anaCo').value.trim(); saveSet(); if (anaRes) anaDraw(); };
+$('anaMe').onchange = () => { set.ana.from = $('anaMe').value.trim(); saveSet(); if (anaRes) anaDraw(); };
+$('anaPush').addEventListener('change', e => { const i = e.target; if (!i.dataset.push) return; const v = toHalf(i.value).replace(/[^0-9]/g,''); i.value = v; if (v) set.ana.push[i.dataset.push] = +v; else delete set.ana.push[i.dataset.push]; saveSet(); if (anaRes){ anaRes = anaCalc(anaRes.raw); anaDraw(); } });
+$('btnAnaThis').onclick = () => { const t0 = today(); $('anaFrom').value = t0.slice(0,8)+'01'; $('anaTo').value = t0; };
+$('btnAnaLast').onclick = () => { const d = new Date(today().slice(0,8)+'01T00:00:00'); d.setDate(0); const e = ymd(d); $('anaFrom').value = e.slice(0,8)+'01'; $('anaTo').value = e; };
+
+// その日のデータ（タブレットは控え→ドライブ、事務所はドライブ）
+async function anaDay(d){
+  if (!set.view && d === data.date) return data;
+  if (set.view && viewCache[d] !== undefined) return viewCache[d];
+  let x = set.view ? null : await dbGet(d);
+  if (!x && set.gas && set.key && (set.view || cloudIdx[d])){
+    const j = await gasCall({action:'get', date:d}); x = j.day ? fixDay(j.day) : null;
+    if (set.view){ viewCache[d] = x; viewVer[d] = j.ver || ''; }
+  }
+  return x;
+}
+$('btnAna').onclick = async () => {
+  if (anaBusy) return;
+  let f = $('anaFrom').value, to = $('anaTo').value; const st = $('anaState');
+  if (!f || !to){ st.className = 'ng'; st.textContent = '期間（いつ〜いつ）を選んでください'; return; }
+  if (f > to) [f, to] = [to, f];
+  if (to > today()) to = today();                         // これからの日はまだ入荷していない
+  const days = []; for (let d = f; d <= to; d = addDay(d, 1)) if (isWorkDay(d)) days.push(d);
+  if (!days.length){ st.className = 'ng'; st.textContent = 'その期間に稼働日がありません'; return; }
+  if (days.length > 70){ st.className = 'ng'; st.textContent = '期間は3か月（稼働日70日）までにしてください'; return; }
+  anaBusy = true; $('btnAna').disabled = true;
+  const need = [...new Set(days.flatMap(d => [prevWork(d), d]))], got = {};
+  try{
+    let i = 0;
+    for (const d of need){ st.className = ''; st.textContent = `データを読んでいます… ${++i}/${need.length}`; got[d] = await anaDay(d); }
+    const raw = {from:f, to, days:days.map(d => {
+      const x = got[d], a = x && x.arr, pv = got[prevWork(d)];
+      const pl = a && a.plan && Object.keys(a.plan).length ? a.plan : (pv ? planObj(pileOf(pv.scans)) : {});
+      return {d, plan:pl, act:(a && a.act) || {}, has:!!(x && arrCells(x)), noPlan:!pv && !(a && a.plan && Object.keys(a.plan).length)};
+    })};
+    anaRes = anaCalc(raw); anaDraw();
+    st.className = 'ok'; st.textContent = `調べました（${md(f)}〜${md(to)}・稼働日${days.length}日）`;
+  }catch(er){ st.className = 'ng'; st.textContent = '読めませんでした：' + er.message; }
+  finally{ anaBusy = false; $('btnAna').disabled = false; }
+};
+
+function anaCalc(raw){
+  const nb = Math.max(set.bins, 10), K = KAN_PARTS(), R = {raw, from:raw.from, to:raw.to, nb};
+  const done = raw.days.filter(x => x.has);
+  R.workDays = raw.days.length; R.doneDays = done.length; R.missDays = raw.days.filter(x => !x.has).map(x => x.d);
+  R.parts = {}; R.bins = []; for (let b=1;b<=nb;b++) R.bins[b] = {P:0, A:0};
+  let cellAll = 0, cellEq = 0, unplanned = 0, missCell = 0, early = 0, late = 0;
+  for (const p of K){
+    const o = R.parts[p] = {P:0, A:0, eq:0, lt:0, gt:0, unpl:0, miss:0, dOk:0, dShift:0, dOver:0, dShort:0, cum:0, cumMax:0, cumMin:0, early:0, late:0};
+    let prevDiff = null;
+    for (const x of done){
+      const pl = x.plan[p] || {}, ac = x.act[p] || {}; let sp = 0, sa = 0, allEq = true, any = false;
+      for (let b=1;b<=nb;b++){
+        const pv = +pl[b] || 0, av = ac[b];
+        if (!pv && av === undefined) continue;
+        sp += pv; R.bins[b].P += pv;
+        if (av === undefined){ o.miss++; missCell++; allEq = false; continue; }
+        any = true; sa += av; R.bins[b].A += av; cellAll++;
+        if (av === pv){ o.eq++; cellEq++; } else { allEq = false; if (av < pv) o.lt++; else o.gt++; }
+        if (!pv && av > 0){ o.unpl++; unplanned++; }
+      }
+      if (!sp && !any) continue;
+      o.P += sp; o.A += sa; const df = sa - sp; o.cum += df; o.cumMax = Math.max(o.cumMax, o.cum); o.cumMin = Math.min(o.cumMin, o.cum);
+      if (allEq) o.dOk++; else if (df === 0) o.dShift++; else if (df > 0) o.dOver++; else o.dShort++;
+      if (prevDiff !== null){ if (prevDiff > 0 && df < 0) { o.early++; early++; } if (prevDiff < 0 && df > 0) { o.late++; late++; } }
+      prevDiff = df;
+    }
+  }
+  Object.assign(R, {cellAll, cellEq, unplanned, missCell, early, late});
+  R.P = K.reduce((s,p)=>s+R.parts[p].P,0); R.A = K.reduce((s,p)=>s+R.parts[p].A,0);
+  R.dOk = K.reduce((s,p)=>s+R.parts[p].dOk,0); R.dShift = K.reduce((s,p)=>s+R.parts[p].dShift,0);
+  R.dOver = K.reduce((s,p)=>s+R.parts[p].dOver,0); R.dShort = K.reduce((s,p)=>s+R.parts[p].dShort,0);
+  // 便ごとの偏り（入荷−振出）
+  R.binHi = []; R.binLo = [];
+  for (let b=1;b<=nb;b++){ const x = R.bins[b], d = x.A - x.P, th = Math.max(3, Math.round(x.P * 0.1)); x.D = d; if (d >= th) R.binHi.push(b); if (d <= -th) R.binLo.push(b); }
+  // 押し込み品番
+  R.push = {};
+  for (const p of PUSH_PARTS){
+    const daily = done.map(x => ({d:x.d, n:Object.values(x.act[p] || {}).reduce((s,v)=>s+(+v||0),0)}));
+    const ns = daily.map(x => x.n), setN = set.ana.push[p] || 0, base = setN || median(ns);
+    const over = daily.filter(x => base && x.n > base), half = ns.length >> 1;
+    const avg = ns.length ? ns.reduce((s,v)=>s+v,0) / ns.length : 0;
+    const a1 = half ? ns.slice(0, half).reduce((s,v)=>s+v,0)/half : 0, a2 = ns.length - half ? ns.slice(half).reduce((s,v)=>s+v,0)/(ns.length-half) : 0;
+    R.push[p] = {daily, setN, base, over, sum:ns.reduce((s,v)=>s+v,0), avg, max:Math.max(0, ...ns), a1, a2, overSum:over.reduce((s,x)=>s+x.n-base,0)};
+  }
+  anaJudge(R); return R;
+}
+
+// 自動の判断：起きていること・作業者がやること・客先へのお願い
+function anaJudge(R){
+  const F = [], W = [], C = [], K = KAN_PARTS(), bl = a => a.map(b => b + '便').join('・');
+  if (R.missDays.length) F.push({lv:2, t:`入荷の数が入っていない日が ${R.missDays.length}日（稼働日${R.workDays}日のうち）：${R.missDays.slice(0,8).map(md).join('、')}${R.missDays.length>8?' ほか':''}。この日は調べられない`});
+  if (R.missCell) F.push({lv:1, t:`振出しがあるのに入荷が空欄のマスが ${R.missCell}マス（入れ忘れか、入荷しなかったのかが分からない）`});
+  for (const p of K){ const o = R.parts[p]; if (!o.P && !o.A) continue; const d = o.A - o.P, th = Math.max(3, Math.round(o.P * 0.1));
+    if (d >= th) F.push({lv:2, t:`${p}：振出し${o.P}枚に対して入荷${o.A}枚（${sg(d)}枚・${pct(o.A,o.P)}%）。かんばんより多く入っている`});
+    else if (d <= -th) F.push({lv:2, t:`${p}：振出し${o.P}枚に対して入荷${o.A}枚（${sg(d)}枚・${pct(o.A,o.P)}%）。かんばんより少ない（欠品のおそれ）`}); }
+  if (R.cellAll) F.push({lv: pct(R.cellEq, R.cellAll) >= 80 ? 0 : 2, t:`便ごとの一致率 ${pct(R.cellEq, R.cellAll)}%（${R.cellAll}マス中 ${R.cellEq}マスが振出しどおり）`});
+  if (R.dShift) F.push({lv:2, t:`1日の合計は合っているのに便がちがう日（便ずれ）が ${R.dShift}件。数はそろっても、便の入り方がずれている`});
+  if (R.binHi.length || R.binLo.length) F.push({lv:2, t:`便の偏り：${R.binHi.length ? bl(R.binHi)+'に多く' : ''}${R.binHi.length && R.binLo.length ? '、' : ''}${R.binLo.length ? bl(R.binLo)+'に少ない' : ''}（まとめ納入・便の入れ替えのおそれ）`});
+  if (R.early) F.push({lv:1, t:`多く入った次の稼働日に少ない（前倒し）が ${R.early}回`});
+  if (R.late) F.push({lv:1, t:`少なかった次の稼働日に多い（遅れ・持ち越し）が ${R.late}回`});
+  if (R.unplanned) F.push({lv:2, t:`振出し（かんばん）が0の便に入荷したマスが ${R.unplanned}マス（かんばん無しの入荷、または振出しの読み漏れ）`});
+  for (const p of PUSH_PARTS){ const x = R.push[p]; if (!x.daily.length) continue;
+    const bs = x.setN ? `設定数${x.setN}` : `中央値${x.base}`;
+    if (x.over.length) F.push({lv:2, t:`${p}（押し込み）：${bs}を超えた日が ${x.over.length}日（多い日 ${x.over.slice(0,5).map(o=>md(o.d)+' '+o.n).join('、')}${x.over.length>5?' ほか':''}・超えた分の合計 ${x.overSum}）`});
+    else F.push({lv:0, t:`${p}（押し込み）：${bs}以内（期間の合計${x.sum}・最大${x.max}/日）`});
+    if (x.a1 && x.a2 >= x.a1 * 1.2) F.push({lv:1, t:`${p}（押し込み）：期間の後半が前半より ${Math.round((x.a2/x.a1-1)*100)}% 多い（ふえる流れ）`}); }
+  if (!F.some(x => x.lv >= 1)) F.push({lv:0, t:'大きなちがいは見つかりませんでした。今のやり方を続ける'});
+
+  // 作業者がやること（標準作業）
+  if (R.missDays.length || R.missCell) W.push('入荷したら、その日のうちに入荷確認へ数を入れる（紙の写真を読む／ハンド入力）。空欄のままにしない。入荷が無い便は「0」を入れる');
+  if (R.unplanned) W.push('振出しのとき、かんばんの束の枚数と画面の枚数を合わせてから送る（読み漏れを出さない）');
+  if (R.unplanned || K.some(p => R.parts[p].A > R.parts[p].P)) W.push('受け入れのとき、かんばんと現品を突き合わせる。かんばんの無い現品・多い分は置き場を分けて札を付け、その日のうちに事務所へ知らせる');
+  if (R.dShift || R.binHi.length || R.binLo.length) W.push('便ごとに分けて受け入れ、引取実績の紙は入荷した便の欄に書く（前の便とまとめて書かない）');
+  if (R.dShift) W.push('振出しのとき、画面の便の番号を指差し確認してから読む（便のまちがいを出さない）');
+  if (K.some(p => R.parts[p].A < R.parts[p].P) || R.late) W.push('足りない品番は、その便のうちに事務所へ知らせる（欠品をかくさず、すぐ見えるようにする）');
+  if (PUSH_PARTS.some(p => R.push[p].over.length)) W.push('G9611は置き場に上限（1日の設定数）の線を引き、超えて入ったら受け取る前に事務所へ知らせる');
+  W.push('いつもとちがうことがあったら、止めて・呼んで・待つ（異常をその場で見える化する）');
+
+  // 客先へのお願い
+  const kHi = K.filter(p => R.parts[p].A - R.parts[p].P >= Math.max(3, Math.round(R.parts[p].P*0.1)));
+  const kLo = K.filter(p => R.parts[p].A - R.parts[p].P <= -Math.max(3, Math.round(R.parts[p].P*0.1)));
+  if (kHi.length || R.early || R.unplanned) C.push(`かんばんの枚数を超える納入・前倒しの納入はしないでください${kHi.length ? `（特に ${kHi.join('、')}）` : ''}。`);
+  if (R.dShift || R.binHi.length || R.binLo.length) C.push(`かんばんで指定した便で納入してください。複数の便をまとめての納入や、便の入れ替えはしないでください${R.binHi.length ? `（${bl(R.binHi)}に多く入っています）` : ''}。`);
+  if (R.unplanned) C.push('かんばんの無い納入はしないでください。');
+  if (kLo.length || R.late) C.push(`指定の便に間に合わないときは、前日までにご連絡ください${kLo.length ? `（特に ${kLo.join('、')}）` : ''}。`);
+  for (const p of PUSH_PARTS){ const x = R.push[p]; if (x.over.length) C.push(`${p} の押し込み数は、1日${x.base}${x.setN ? '' : '（当社の受け入れ実績の中央値）'}を超えないようにしてください。変えるときは事前にご相談ください。`); }
+  R.F = F; R.W = W; R.C = C;
+}
+
+// 画面と印刷の中身
+function anaHtml(R){
+  const K = KAN_PARTS(), nb = R.nb, co = set.ana.to || '　　　　　　　　', me = set.ana.from || '　　　　　　　　';
+  const reply = addDay(today(), 7), lvC = ['ok','warn','ng'];
+  let h = `<div class="anaRep"><h3>振出と入荷のちがい 調査・対策　<small>${md(R.from)}〜${md(R.to)}（稼働日${R.workDays}日・入力${R.doneDays}日）　作成 ${today()}</small></h3>`;
+  h += `<div class="anaKpi"><div><b>${pct(R.A, R.P)}%</b>入荷/振出（かんばん品番）</div><div><b>${pct(R.cellEq, R.cellAll)}%</b>便ごとの一致率</div><div><b>${R.dShift}</b>便ずれ（件）</div><div><b>${R.unplanned}</b>かんばん0の便に入荷</div><div><b>${R.missDays.length}</b>未入力の日</div></div>`;
+  h += `<table class="anaT"><tr><th>品番</th><th>振出</th><th>入荷</th><th>差</th><th>入荷/振出</th><th>便の一致</th><th>一致日</th><th>便ずれ</th><th>多い日</th><th>少ない日</th></tr>`;
+  for (const p of K){ const o = R.parts[p], c = o.eq+o.lt+o.gt; h += `<tr><td>${esc(p)}</td><td>${o.P}</td><td>${o.A}</td><td class="${dcls(o.A-o.P)}">${sg(o.A-o.P)}</td><td>${o.P ? pct(o.A,o.P)+'%' : '—'}</td><td>${c ? pct(o.eq,c)+'%' : '—'}</td><td>${o.dOk}</td><td>${o.dShift}</td><td>${o.dOver}</td><td>${o.dShort}</td></tr>`; }
+  for (const p of PUSH_PARTS){ const x = R.push[p]; h += `<tr class="push"><td>${esc(p)}<small>押し込み</small></td><td colspan="2">${x.setN ? '設定 '+x.setN : '中央値 '+x.base}/日</td><td colspan="2">合計 ${x.sum}・平均 ${x.avg.toFixed(1)}</td><td colspan="2">最大 ${x.max}/日</td><td colspan="3" class="${x.over.length ? 'dpos' : ''}">超えた日 ${x.over.length}日（+${x.overSum}）</td></tr>`; }
+  h += `</table><table class="anaT bins"><tr><th>便</th>${Array.from({length:nb},(_,i)=>`<th>${i+1}</th>`).join('')}</tr>`;
+  h += `<tr><th>振出</th>${Array.from({length:nb},(_,i)=>`<td>${R.bins[i+1].P||''}</td>`).join('')}</tr><tr><th>入荷</th>${Array.from({length:nb},(_,i)=>`<td>${R.bins[i+1].A||''}</td>`).join('')}</tr>`;
+  h += `<tr><th>差</th>${Array.from({length:nb},(_,i)=>{ const d = R.bins[i+1].D; return `<td class="${d ? dcls(d) : ''}">${d ? sg(d) : ''}</td>`; }).join('')}</tr></table>`;
+  h += `<div class="anaCols"><div><h4>起きていること</h4><ul>${R.F.map(x => `<li class="${lvC[x.lv]}">${esc(x.t)}</li>`).join('')}</ul></div>`;
+  h += `<div><h4>作業者がやること</h4><ol>${R.W.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div></div>`;
+  h += `<div class="anaLetter"><div class="r">${today().replace(/-/g,'/')}</div><div><u>${esc(co)}　御中</u></div><div class="r">${esc(me)}</div>`;
+  h += `<h4 class="c">購入かんばんの納入についてのお願い</h4>`;
+  h += `<p>平素は格別のご高配を賜り、厚く御礼申し上げます。${md(R.from)}〜${md(R.to)}の納入について、当社のかんばん振出し数と納入数を便ごとに照合したところ、下記のちがいが確認されました。つきましては、下記の点についてご対応をお願い申し上げます。</p><div class="c">記</div>`;
+  h += `<p>1. 照合の結果：${K.filter(p=>R.parts[p].P||R.parts[p].A).map(p => `${esc(p)} かんばん${R.parts[p].P}枚／納入${R.parts[p].A}枚（${sg(R.parts[p].A-R.parts[p].P)}）`).join('、') || '—'}。便ごとの一致率 ${pct(R.cellEq, R.cellAll)}%。</p>`;
+  h += `<p>2. お願い</p><ol>${(R.C.length ? R.C : ['今後もかんばんの枚数どおり・指定の便での納入をお願いします。']).map(x => `<li>${esc(x)}</li>`).join('')}</ol>`;
+  h += `<p>3. 原因と対策を、${md(reply)}までにご回答ください。</p><div class="r">以上</div></div></div>`;
+  return h;
+}
+function anaDraw(){ $('anaOut').innerHTML = anaHtml(anaRes); $('anaBtns').style.display = ''; }
+
+// 印刷：A4 縦 1 枚に収める（はみ出すときは縮める）
+$('btnAnaPrint').onclick = () => {
+  if (!anaRes) return;
+  let box = $('anaPrintBox'); if (!box){ box = document.createElement('div'); box.id = 'anaPrintBox'; document.body.appendChild(box); }
+  box.innerHTML = anaHtml(anaRes); box.style.zoom = 1;
+  box.classList.add('measure'); const h = box.scrollHeight, w = box.scrollWidth; box.classList.remove('measure');
+  const maxH = 277 * 96 / 25.4 - 6, maxW = 190 * 96 / 25.4;
+  box.style.zoom = Math.min(1, maxH / h, maxW / w).toFixed(3);
+  document.body.classList.add('anaPrint');
+  setTimeout(() => { window.print(); }, 50);
+};
+window.addEventListener('afterprint', () => document.body.classList.remove('anaPrint'));
+
+// Excel に保存（まとめ・品番別・便別・日別明細・依頼書）
+$('btnAnaXlsx').onclick = () => {
+  if (!anaRes) return;
+  const R = anaRes, K = KAN_PARTS(), nb = R.nb;
+  const x = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const col = n => { let s=''; n++; while (n){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; };
+  const sheet = (rows, widths) => { let r = 0; const body = rows.map(row => { r++; return `<row r="${r}">${(row||[]).map((v,i) => { if (v === '' || v == null) return ''; const ref = col(i)+r, st = (typeof v === 'object' && v.s) || 0, val = typeof v === 'object' && v !== null && 'v' in v ? v.v : v;
+      return typeof val === 'number' ? `<c r="${ref}" s="${st}"><v>${val}</v></c>` : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${x(val)}</t></is></c>`; }).join('')}</row>`; }).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait"/></worksheet>`; };
+  const H = v => ({v, s:1}), B = v => ({v, s:2});
+  const s1 = [[H('振出と入荷のちがい 調査・対策')], [`期間 ${R.from} 〜 ${R.to}（稼働日${R.workDays}日・入力${R.doneDays}日）`], [`作成 ${today()}`], [],
+    [B('入荷/振出（かんばん品番）'), B(pct(R.A,R.P)+'%')], [B('便ごとの一致率'), B(pct(R.cellEq,R.cellAll)+'%')], [B('便ずれ（件）'), B(R.dShift)], [B('かんばん0の便に入荷（マス）'), B(R.unplanned)], [B('未入力の日'), B(R.missDays.length)], [],
+    [H('起きていること')], ...R.F.map(f => [['','△','×'][f.lv] || '', f.t]), [], [H('作業者がやること')], ...R.W.map((w,i) => [i+1, w]), [], [H('客先へのお願い')], ...R.C.map((c,i) => [i+1, c])];
+  const s2 = [[H('品番'), H('区分'), H('振出'), H('入荷'), H('差'), H('入荷/振出%'), H('便の一致%'), H('一致日'), H('便ずれ'), H('多い日'), H('少ない日'), H('かんばん0に入荷'), H('未入力マス')]];
+  for (const p of K){ const o = R.parts[p], c = o.eq+o.lt+o.gt; s2.push([B(p), B('かんばん'), B(o.P), B(o.A), B(o.A-o.P), B(o.P ? pct(o.A,o.P) : ''), B(c ? pct(o.eq,c) : ''), B(o.dOk), B(o.dShift), B(o.dOver), B(o.dShort), B(o.unpl), B(o.miss)]); }
+  s2.push([]); s2.push([H('押し込み品番'), H('設定数/日'), H('見る基準'), H('合計'), H('平均/日'), H('最大/日'), H('超えた日'), H('超えた分')]);
+  for (const p of PUSH_PARTS){ const y = R.push[p]; s2.push([B(p), B(y.setN || ''), B(y.base), B(y.sum), B(+y.avg.toFixed(1)), B(y.max), B(y.over.length), B(y.overSum)]); }
+  const s3 = [[H('便'), H('振出'), H('入荷'), H('差')]]; for (let b=1;b<=nb;b++) s3.push([B(b), B(R.bins[b].P), B(R.bins[b].A), B(R.bins[b].D)]);
+  const s4 = [[H('入荷日'), H('品番'), H('便'), H('振出'), H('入荷'), H('差'), H('判定')]];
+  for (const dd of R.raw.days){ if (!dd.has){ s4.push([B(dd.d), B('（未入力）')]); continue; }
+    for (const p of PAPER_ORDER) for (let b=1;b<=nb;b++){ const pv = +((dd.plan[p]||{})[b]) || 0, av = (dd.act[p]||{})[b]; if (!pv && av === undefined) continue;
+      const push = PUSH_PARTS.includes(p);
+      s4.push([B(dd.d), B(p), B(b), B(push ? '' : pv), B(av ?? ''), B(push || av === undefined ? '' : av - pv), B(push ? '押し込み' : av === undefined ? '未入力' : av === pv ? '一致' : !pv ? 'かんばん0に入荷' : av > pv ? '多い' : '少ない')]); } }
+  const co = set.ana.to || '　　　　　　', me = set.ana.from || '　　　　　　', reply = addDay(today(), 7);
+  const s5 = [[today().replace(/-/g,'/')], [`${co}　御中`], [me], [], [H('購入かんばんの納入についてのお願い')], [],
+    ['平素は格別のご高配を賜り、厚く御礼申し上げます。'], [`${R.from}〜${R.to}の納入について、当社のかんばん振出し数と納入数を便ごとに照合したところ、`], ['下記のちがいが確認されました。つきましては、下記の点についてご対応をお願い申し上げます。'], [], ['記'],
+    ['1. 照合の結果'], ...K.filter(p=>R.parts[p].P||R.parts[p].A).map(p => [`　${p}　かんばん${R.parts[p].P}枚／納入${R.parts[p].A}枚（${sg(R.parts[p].A-R.parts[p].P)}）`]), [`　便ごとの一致率 ${pct(R.cellEq,R.cellAll)}%`],
+    ['2. お願い'], ...(R.C.length ? R.C : ['今後もかんばんの枚数どおり・指定の便での納入をお願いします。']).map((c,i) => [`　(${i+1}) ${c}`]), [`3. 原因と対策を、${reply.replace(/-/g,'/')}までにご回答ください。`], [], ['以上']];
+  const names = ['まとめ','品番別','便別','日別明細','客先依頼書'], sheets = [sheet(s1,[24,110]), sheet(s2,[16,10,8,8,8,11,10,8,8,8,8,14,10]), sheet(s3,[8,10,10,10]), sheet(s4,[12,16,6,8,8,8,16]), sheet(s5,[110])];
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Meiryo UI"/></font><font><b/><sz val="12"/><name val="Meiryo UI"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E1F2"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/></cellXfs></styleSheet>`;
+  const files = {
+    '[Content_Types].xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${names.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+    '_rels/.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+    'xl/styles.xml': styles
+  };
+  sheets.forEach((s,i) => files[`xl/worksheets/sheet${i+1}.xml`] = s);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([zip(files)], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download = `振出と入荷の調査_${R.from}_${R.to}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+};
+anaInit();
 
 /* ---------- 起動 ---------- */
 data = fixDay(data);
