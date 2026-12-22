@@ -255,6 +255,7 @@
   #ocrTable td.pn{white-space:nowrap;text-align:left;font-weight:bold}
   #ocrTable td{min-width:68px}
   #ocrNote{font-size:15px;color:#444;margin:6px 0}
+  #btnOcrGo:disabled{opacity:.3;cursor:not-allowed}   /* 読めなかったときは押せないと分かるように */
   #arrAdd{font-size:18px;padding:10px;border:2px solid var(--line);border-radius:8px;width:260px}
 </style>
 </head>
@@ -262,7 +263,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-22b <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-22c <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -437,7 +438,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-22b
+   購入かんばん 便別集計  ver 2026-12-22c
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -445,7 +446,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-22b';
+const VER = '2026-12-22c';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
