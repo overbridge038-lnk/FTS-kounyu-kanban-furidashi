@@ -285,7 +285,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-23b <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-23c <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -377,6 +377,7 @@
     <!-- 引取実績の紙を撮って読む（2026-12-22） -->
     <div id="ocrRow">
       <button class="btn main" id="btnOcr" data-t="ocrBtn">📷 引取実績の紙を撮って読む</button>
+      <button class="btn sub" id="btnHand" data-t="handBtn">✍ ハンド入力</button>
       <input type="file" id="ocrFile" accept="image/*" capture="environment" style="display:none">
       <div id="ocrDrop" data-t="ocrDrop">ここに紙の写真をドラッグ＆ドロップ（Ctrl+V で貼り付けもできます）</div>
     </div>
@@ -476,7 +477,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-23b
+   購入かんばん 便別集計  ver 2026-12-23c
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -484,7 +485,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-23b';
+const VER = '2026-12-23c';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -615,12 +616,12 @@ const T3 = {
 for (const k in T3) Object.assign(T[k], T3[k]);
 /* 2026-12-22：引取実績の紙を撮って読む */
 const T4 = {
- ja:{ocrBtn:'📷 引取実績の紙を撮って読む',arrFr:'振出',arrIn:'入荷',arrSumC:'計',arrClr:'🗑 この日の入荷の数を全部消す',arrClrQ:'{d} の入荷の数を全部消します。\n（振出しのQRで読んだデータは消えません）\nよろしいですか？',arrClrDone:'入荷の数を消しました',pk1:'① 写真の上で、{day}日の列のいちばん上（日付の数字「{day}」）を押す',pk2:'② 同じ列のいちばん下（10便のいちばん下の行）を押す',pk3:'③ 帯が{day}日の列に重なったら「この列を読む」\n（ずれたら ◀ ▶・太さで合わせる）',pkReset:'押し直す',pkLeft:'◀ 左へ',pkRight:'右へ ▶',pkThin:'帯を細く',pkThick:'帯を太く',pkGo:'この列を読む',ocrHdrNg:'⚠ AIが読んだ列の日付は「{h}日」でした（選んだ日は{day}日）。列がずれています。「列を指し直す」で帯を合わせ直してください',ocrHdrQ:'AIが読んだ列の日付が {h}日 で、選んだ日（{day}日）とちがいます。それでも入れますか？',ocrDrop:'ここに紙の写真をドラッグ＆ドロップ（Ctrl+V で貼り付けもできます）',ocrSaving:'ドライブに保存中…',ocrNoImg:'写真（画像）ではありません',ocrTitle:'引取実績の紙の読み取り：{d}（{day}日の列）',ocrWait:'読み取り中…（20〜60秒）そのまま待ってください',ocrNg:'読み取れませんでした：{e}',
+ ja:{ocrBtn:'📷 引取実績の紙を撮って読む',handBtn:'✍ ハンド入力',handOff:'✔ ハンド入力を終わる',handOn:'✍ ハンド入力中：下の段（入荷）のマスを押して数を入れる。Enter で次のマスへ。入れた数は自動で保存',handSaving:'保存中…',handSaved:'保存しました {t}',arrFr:'振出',arrIn:'入荷',arrSumC:'計',arrClr:'🗑 この日の入荷の数を全部消す',arrClrQ:'{d} の入荷の数を全部消します。\n（振出しのQRで読んだデータは消えません）\nよろしいですか？',arrClrDone:'入荷の数を消しました',pk1:'① 写真の上で、{day}日の列のいちばん上（日付の数字「{day}」）を押す',pk2:'② 同じ列のいちばん下（10便のいちばん下の行）を押す',pk3:'③ 帯が{day}日の列に重なったら「この列を読む」\n（ずれたら ◀ ▶・太さで合わせる）',pkReset:'押し直す',pkLeft:'◀ 左へ',pkRight:'右へ ▶',pkThin:'帯を細く',pkThick:'帯を太く',pkGo:'この列を読む',ocrHdrNg:'⚠ AIが読んだ列の日付は「{h}日」でした（選んだ日は{day}日）。列がずれています。「列を指し直す」で帯を合わせ直してください',ocrHdrQ:'AIが読んだ列の日付が {h}日 で、選んだ日（{day}日）とちがいます。それでも入れますか？',ocrDrop:'ここに紙の写真をドラッグ＆ドロップ（Ctrl+V で貼り付けもできます）',ocrSaving:'ドライブに保存中…',ocrNoImg:'写真（画像）ではありません',ocrTitle:'引取実績の紙の読み取り：{d}（{day}日の列）',ocrWait:'読み取り中…（20〜60秒）そのまま待ってください',ocrNg:'読み取れませんでした：{e}',
    ocrOldGas:'GASがこの機能に合っていません。GASを ver 2026-12-22 にして「新しいバージョン」でデプロイし直してください',ocrNoGas:'⚙設定でGASのURLと合言葉を入れてください',
    ocrOk:'読み取りました。写真と見比べて、ちがうマスを直してから「この数で入れる」を押してください（黄色＝AIが迷ったマス）',ocrNone:'{day}日の列に数字が見つかりませんでした。{n}',
    ocrNoteT:'小さい数字＝予定。黄色＝AIが迷ったマス（必ず写真で確認）。オレンジの枠＝前に入れた数とちがう。紙にのっている品番で、数字のある便の空欄は0（引取なし）として入れる。全部空欄の便・紙にのっていない品番は入れない。',
    ocrGo:'この数で入れる',ocrRetry:'撮り直す',ocrAgain:'同じ写真でもう一度読む',ocrRepick:'列を指し直す',ocrBusyG:'Googleのサーバーが混んでいます（{c}）。自動で4回やり直しましたが読めませんでした。少し（数分）待って「同じ写真でもう一度読む」を押してください',ocrDone:'紙から {n}マスを入れました',ocrUnsureQ:'黄色（AIが迷った）マスが {n}こあります。写真と見比べましたか？',ocrExtra:'⚠ 予定外',ocrPrev:'前 {v}',ocrLock:'この日は入力できません（GASの設定がない・読み込み中）'},
- en:{ocrBtn:'📷 Photo of the pickup sheet',arrFr:'Order',arrIn:'Arrived',arrSumC:'Sum',arrClr:'🗑 Clear all arrivals of this day',arrClrQ:'Clear all arrival counts of {d}?\n(Order QR data is kept)',arrClrDone:'Cleared',pk1:'① Tap the top of the column for day {day} (the date number)',pk2:'② Tap the bottom of the same column',pk3:'③ If the band covers column {day} exactly, press "Read this column". Otherwise adjust or tap again',pkReset:'Tap again',pkLeft:'◀ Left',pkRight:'Right ▶',pkThin:'Thinner',pkThick:'Thicker',pkGo:'Read this column',ocrHdrNg:'⚠ The AI read the column of day {h} (selected {day}). Point the column again',ocrHdrQ:'The AI read day {h}, not {day}. Enter anyway?',ocrDrop:'Drag & drop the sheet photo here (or paste with Ctrl+V)',ocrSaving:'Saving to Drive…',ocrNoImg:'Not an image',ocrTitle:'Reading the pickup sheet: {d} (column {day})',ocrWait:'Reading… (20–60 s) please wait',ocrNg:'Could not read: {e}',
+ en:{ocrBtn:'📷 Photo of the pickup sheet',handBtn:'✍ Manual input',handOff:'✔ End manual input',handOn:'✍ Manual input: tap a cell in the lower row (arrived). Saved automatically',handSaving:'Saving…',handSaved:'Saved {t}',arrFr:'Order',arrIn:'Arrived',arrSumC:'Sum',arrClr:'🗑 Clear all arrivals of this day',arrClrQ:'Clear all arrival counts of {d}?\n(Order QR data is kept)',arrClrDone:'Cleared',pk1:'① Tap the top of the column for day {day} (the date number)',pk2:'② Tap the bottom of the same column',pk3:'③ If the band covers column {day} exactly, press "Read this column". Otherwise adjust or tap again',pkReset:'Tap again',pkLeft:'◀ Left',pkRight:'Right ▶',pkThin:'Thinner',pkThick:'Thicker',pkGo:'Read this column',ocrHdrNg:'⚠ The AI read the column of day {h} (selected {day}). Point the column again',ocrHdrQ:'The AI read day {h}, not {day}. Enter anyway?',ocrDrop:'Drag & drop the sheet photo here (or paste with Ctrl+V)',ocrSaving:'Saving to Drive…',ocrNoImg:'Not an image',ocrTitle:'Reading the pickup sheet: {d} (column {day})',ocrWait:'Reading… (20–60 s) please wait',ocrNg:'Could not read: {e}',
    ocrOldGas:'GAS is too old for this. Redeploy GAS ver 2026-12-22',ocrNoGas:'Enter the GAS URL and passphrase in settings',
    ocrOk:'Read. Compare with the photo, fix wrong cells, then press "Enter these numbers" (yellow = AI unsure)',ocrNone:'No numbers found in column {day}. {n}',
    ocrNoteT:'Small number = plan. Yellow = AI unsure (check the photo). Orange frame = differs from what was entered before. Blank cells in a bin with numbers are entered as 0. Bins with no numbers are not entered.',
@@ -896,7 +897,7 @@ async function viewErrText(e){
   return (e && e.message) || 'NG';
 }
 async function livePoll(){
-  if (!set.view || !set.gas || livePolling || document.hidden || document.querySelector('.modal.show')) return;
+  if (!set.view || !set.gas || livePolling || handOn || handT || document.hidden || document.querySelector('.modal.show')) return;   // ハンド入力中は読み直さない
   livePolling = true;
   try{
     let arrCh = false;
@@ -1451,8 +1452,13 @@ async function selectArrDate(d){
   loadPlan();
 }
 function saveArr(){                                    // 入荷確認を変えたときの保存（作業日と別の日なら、その日のデータに入れる）
-  const ad = AD(); if (ad === data){ saveData(); return; }
-  if (set.view) return;
+  const ad = AD();
+  if (set.view){                                         // 事務所のハンド入力：少し待ってまとめてドライブに送る
+    if (!handOn) return;
+    ad._ed = (ad._ed || 0) + 1; handMsg = t('handSaving');
+    clearTimeout(handT); handT = setTimeout(() => handSave(ad), 1200); return;
+  }
+  if (ad === data){ saveData(); return; }
   ad.arrTs = Date.now();
   if (hasContent(ad)){ dayIdx[ad.date] = daySum(ad); dbPut(ad); localStorage.setItem(KEY_DAYS, JSON.stringify(dayIdx)); }
   markPend(ad.date);
@@ -1515,7 +1521,10 @@ function arrListOf(d){
   }
   return out;
 }
-const arrEdit = () => !set.view && arrCanEdit() && !plan.loading;
+/* 2026-12-23c：ハンド入力。事務所（閲覧）や過ぎた日でも、ボタンを押したときだけ手で数を入れられる */
+let handOn = false, handFor = '', handT = 0, handMsg = '';
+const handCan = () => set.view ? ocrCan() : !arrCanEdit();    // ボタンを出すとき：閲覧ページ、またはタブレットの過ぎた日
+const arrEdit = () => !plan.loading && (handOn ? (!set.view || ocrCan()) : (!set.view && arrCanEdit()));
 const whyList = () => T[lang].why || T.ja.why;
 function arrRows(){                                     // 表に出す品番（予定 ∪ 入力あり）
   const ad = AD(), act = (ad.arr && ad.arr.act) || {};
@@ -1541,7 +1550,11 @@ function renderArr(){
   if (plan.date !== ad.date && !plan.loading) { plan = {date:ad.date, from:'', rows:new Map(), loading:true}; }
   if (!plan.loading && ad !== data && plan.from === data.date){ plan.rows = pileOf(data.scans); plan.found = true; plan.err = ''; }   // 明日の入荷：今読んでいる振出しをそのまま予定にする
   drawArrCal();
-  $('ocrRow').style.display = ocrCan() ? '' : 'none';
+  if (handFor !== ad.date){ if (handOn) handFlush(); handOn = false; handFor = ad.date; handMsg = ''; }   // 日を変えたらハンド入力は終わる
+  $('ocrRow').style.display = ocrCan() || handCan() ? '' : 'none';
+  $('btnOcr').style.display = ocrCan() ? '' : 'none';
+  $('btnHand').style.display = handCan() ? '' : 'none';
+  $('btnHand').textContent = t(handOn ? 'handOff' : 'handBtn'); $('btnHand').className = 'btn ' + (handOn ? 'main' : 'sub');
   $('arrClrRow').style.display = (arrEdit() || ocrCan()) && arrCells(ad) ? '' : 'none';   // 2026-12-23：入荷の数を全部消す   // 2026-12-22b：紙の読み取りは事務所（閲覧専用）・過ぎた日でも使える
   const ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.ap ? ae.dataset.ap+'|'+ae.dataset.ab : '';
   const act = (ad.arr && ad.arr.act) || {}, why = (ad.arr && ad.arr.why) || {};
@@ -1587,7 +1600,8 @@ function renderArr(){
   else if (plan.err) info += `<span class="dneg">${esc(t('arrErr',{e:plan.err}))}</span>`;
   else if (!plan.found) info += `<span class="dpos">${t('arrNoPlan',{f:plan.from})}</span>`;
   else info += left ? `<span class="dpos">${t('arrLeft',{n:left})}</span>` : (rows.length ? `<span class="dzero">${t('arrAllDone')}</span>` : '');
-  if (!set.view && !arrCanEdit()) info += `<br><span class="dpos">${t(ad === data ? 'arrLock' : 'arrLockOther')}</span>`;
+  if (handOn) info += `<br><b style="color:#1f5fd0">${t('handOn')}</b> <span id="handMsg" style="color:var(--ok);font-weight:bold">${esc(handMsg)}</span>`;
+  else if (!set.view && !arrCanEdit()) info += `<br><span class="dpos">${t(ad === data ? 'arrLock' : 'arrLockOther')}</span>`;
   info += `<div class="legend" style="margin-top:4px"><span style="background:#e3f5e8">＝</span><span style="background:#fde8e8">−</span><span style="background:#fff6cc">＋</span><span style="background:#eef1f6">${lang==='ja'?'未入力':'—'}</span></div>`;
   $('arrInfo').innerHTML = info;
   $('arrTools').style.display = edit ? '' : 'none';
@@ -1876,15 +1890,30 @@ $('ocrTable').addEventListener('keydown', e => {
 });
 $('ocrImg').onclick = () => $('ocrWrap').classList.toggle('bigImg');   // 写真を押すと大きく（もう一度で戻る）
 // 事務所（閲覧専用）：この日の入荷確認だけをGASに送る。GASは入荷確認の新しい方を残す（読み取りのデータには触らない）
-async function arrSaveView(ad){
+async function arrSaveView(ad, ed){
   const a = ad.arr; a.plan = planObj(plan.rows); a.df = arrDf(); a.at = new Date().toLocaleString('ja-JP'); ad.arrTs = Date.now();
   try{
     const j = await gasCall(Object.assign({action:'save', day:{date:ad.date, arr:ad.arr, arrTs:ad.arrTs, scans:[], ng:[], del:[], sent:{}}}, arrListOf(ad) ? {arrList:arrListOf(ad)} : {}));
+    if (ed !== undefined && ad._ed !== ed) return;    // 送っている間にまた入れた：次の保存で送る（今の表示を残す）
     if (j.day){ const nd = fixDay(j.day); viewCache[ad.date] = nd; viewVer[ad.date] = j.ver || '';
       if (ad.date === data.date){ nd.cur = data.cur || 0; data = nd; }
       if (arrDate === ad.date && arrDay) arrDay = nd; }
   }catch(er){ viewVer[ad.date] = ''; throw er; }      // 保存できなかった：次の読み直しでドライブの中身にもどす
 }
+async function handSave(ad){
+  handT = 0; const ed = ad._ed;
+  try{ await arrSaveView(ad, ed); handMsg = t('handSaved', {t:new Date().toTimeString().slice(0,5)}); }
+  catch(er){ handMsg = ''; alert(t('ocrNg', {e:er.message})); }
+  if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#arrTable'))) renderArr(); else drawHandMsg();
+}
+function handFlush(){ if (handT){ clearTimeout(handT); const ad = AD(); handSave(ad); } }
+function drawHandMsg(){ const m = $('handMsg'); if (m) m.textContent = handMsg; }
+$('btnHand').onclick = () => {
+  if (handOn) handFlush();
+  handOn = !handOn && handCan(); handFor = AD().date; handMsg = '';
+  renderArr();
+  if (handOn){ const i = $('arrTable').querySelector('input[data-ap]'); if (i){ i.scrollIntoView({block:'center'}); } }
+};
 // 2026-12-23：この日の入荷の数を全部消す（振出しのQRのデータには触らない）
 $('btnArrClr').onclick = async () => {
   const ad = AD(); if (!arrCells(ad) || !(arrEdit() || ocrCan())) return;
