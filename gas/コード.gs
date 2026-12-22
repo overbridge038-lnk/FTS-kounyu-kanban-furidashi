@@ -1,5 +1,5 @@
 /**
- * 購入かんばん 便別集計 — 受け取り用 GAS（ver 2026-12-22）
+ * 購入かんばん 便別集計 — 受け取り用 GAS（ver 2026-12-22b）
  *
  * できること
  *   ① タブレットから届いた Excel を Googleドライブに保存して、Gmail で送る（前の版と同じ）
@@ -32,7 +32,7 @@ const SETTING = {
   GEMINI_MODEL: 'gemini-3.5-flash-lite',   // 手書きの紙を読むAIのモデル（使えなくなったら新しい名前に変える。2026-12-22：2.5-flash は新しい利用者に使えなくなった）
   PHOTO_FOLDER: '入荷の紙',                 // 撮った紙の写真を残すフォルダ名
 };
-const VER = '2026-12-22';
+const VER = '2026-12-22b';
 
 function doGet(e) {
   // 接続テスト用
@@ -316,9 +316,15 @@ function ocr_(p) {
     }
   };
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + SETTING.GEMINI_MODEL + ':generateContent';
-  const r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': apiKey },
-                                     payload: JSON.stringify(body), muteHttpExceptions: true });
-  const code = r.getResponseCode(), txt = r.getContentText();
+  // 2026-12-22b：Google が混んでいる（503）・回数の上限（429）・一時的なエラー（500）のときは、少し待って自動でやり直す（最大4回）
+  let r, code, txt;
+  for (let i = 0; i < 4; i++) {
+    r = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': apiKey },
+                                 payload: JSON.stringify(body), muteHttpExceptions: true });
+    code = r.getResponseCode(); txt = r.getContentText();
+    if ([429, 500, 503].indexOf(code) < 0) break;
+    if (i < 3) Utilities.sleep([3000, 8000, 15000][i]);
+  }
   if (code !== 200) {
     let msg = txt; try { msg = JSON.parse(txt).error.message; } catch (e) {}
     return { ok: false, error: 'Gemini：' + code + ' ' + String(msg).slice(0, 300), photo: photo };
