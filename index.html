@@ -285,7 +285,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-23 <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-23b <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -476,7 +476,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-23
+   購入かんばん 便別集計  ver 2026-12-23b
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -484,7 +484,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-23';
+const VER = '2026-12-23b';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -1828,12 +1828,16 @@ async function ocrRead(durl){
   }finally{ ocrBusy = false; $('btnOcrAgain').disabled = !ocrLast; }
 }
 // 紙の品番を、ツールの品番にそろえる（空白・全角を直し、「5けた-5けた-○○」は表示品番に）
+const PAPER_ORDER = ['S7606T-60270','S7606T-60290','S7606T-35091','G9611-42010','G9611-30010'];   // 引取実績の台帳の上からの並び
 // 2026-12-23：紙の「77606-○○○○○」は、かんばんの「S7606T-○○○○○」と同じ品物
 const ocrPart = p => showPart(toHalf(String(p)).toUpperCase().replace(/\s+/g,'')).replace(/^77606-(\w{5})$/, 'S7606T-$1');
 function drawOcr(){
   const ad = AD(), act = (ad.arr && ad.arr.act) || {};
   // 2026-12-22f：表に出すのは紙にのっている品番だけ（紙にない品番は読めないので、出しても空欄が並ぶだけ）
-  const parts = [...new Set(ocrRes.cells.map(c => ocrPart(c.part)))].filter(p => PART_RE.test(p)).sort((a,b)=>a.localeCompare(b));
+  // 2026-12-23b：並びは紙（引取実績の台帳）と同じ順。台帳にない品番は、AIが読んだ順で後ろに
+  const seen = [...new Set(ocrRes.cells.map(c => ocrPart(c.part)))].filter(p => PART_RE.test(p));
+  const rk = p => { const i = PAPER_ORDER.indexOf(p); return i < 0 ? 100 + seen.indexOf(p) : i; };
+  const parts = seen.sort((a,b) => rk(a) - rk(b));
   const nb = Math.max(set.bins, ...ocrRes.cells.map(c => c.bin));
   const cell = {}; for (const c of ocrRes.cells){ cell[ocrPart(c.part)+'|'+c.bin] = c; }
   const binHas = b => ocrRes.cells.some(c => c.bin === b && c.n !== null && c.n !== undefined);
