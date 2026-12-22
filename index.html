@@ -285,7 +285,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-23c <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-23d <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -477,7 +477,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-23c
+   購入かんばん 便別集計  ver 2026-12-23d
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -485,7 +485,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-23c';
+const VER = '2026-12-23d';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -497,6 +497,8 @@ const KEY_SET  = 'kkb_set_v1';
    ・オーダー：その「Z」のあとの数字13けたの次の4文字（例 G215・T970・U031）。
    QRの長さや品番の長さで位置が変わるので、文字の並びで探す（決まった位置では読まない）。 */
 const PART_RE = /^[A-Z0-9][A-Z0-9-]{3,24}$/;
+// 2026-12-23d：入荷確認に出す品番は、引取実績の台帳（紙）の5品番だけ。並びも台帳の上から（紙の 77606-○ ＝ S7606T-○）
+const PAPER_ORDER = ['S7606T-60270','S7606T-60290','S7606T-35091','G9611-42010','G9611-30010'];
 function qrBody(qr){ return String(qr).replace(/[\r\n]/g,'').replace(/[\u0000-\u001F\u007F]/g,' '); }   // 目に見えない区切り文字は空白として読む
 function partPos(s){                 // 品番の場所 {p, end}（end は「Q」の位置）
   let m = /P([ A-Z0-9-]{12})Q\d/.exec(s);                 // ふつう：12文字の欄
@@ -1526,10 +1528,7 @@ let handOn = false, handFor = '', handT = 0, handMsg = '';
 const handCan = () => set.view ? ocrCan() : !arrCanEdit();    // ボタンを出すとき：閲覧ページ、またはタブレットの過ぎた日
 const arrEdit = () => !plan.loading && (handOn ? (!set.view || ocrCan()) : (!set.view && arrCanEdit()));
 const whyList = () => T[lang].why || T.ja.why;
-function arrRows(){                                     // 表に出す品番（予定 ∪ 入力あり）
-  const ad = AD(), act = (ad.arr && ad.arr.act) || {};
-  return [...new Set([...plan.rows.keys(), ...Object.keys(act)])].sort((a,b)=>a.localeCompare(b));
-}
+function arrRows(){ return PAPER_ORDER.slice(); }          // 2026-12-23d：表に出す品番＝台帳の5品番（台帳の並び）
 function arrDf(){                                       // 品番ごとの差（入力したマスだけ：入荷−予定）
   const ad = AD(), act = (ad.arr && ad.arr.act) || {}, df = {};
   for (const p in act){ const pr = plan.rows.get(p) || []; let d = 0;
@@ -1570,7 +1569,7 @@ function renderArr(){
   for (const p of rows){
     const pr = plan.rows.get(p) || [], ac = act[p] || {};
     let sP=0, sA=0, sD=0, any=false;
-    const extra = !plan.loading && !plan.rows.has(p);       // 予定にない品番が入荷した＝黄色で目立たせる
+    const extra = false;                                     // 2026-12-23d：台帳の5品番だけなので「予定外」は出さない
     let up = '', dn = '';
     for (let b=1;b<=nb;b++){
       const pv = pr[b]||0, av = ac[b];
@@ -1604,7 +1603,7 @@ function renderArr(){
   else if (!set.view && !arrCanEdit()) info += `<br><span class="dpos">${t(ad === data ? 'arrLock' : 'arrLockOther')}</span>`;
   info += `<div class="legend" style="margin-top:4px"><span style="background:#e3f5e8">＝</span><span style="background:#fde8e8">−</span><span style="background:#fff6cc">＋</span><span style="background:#eef1f6">${lang==='ja'?'未入力':'—'}</span></div>`;
   $('arrInfo').innerHTML = info;
-  $('arrTools').style.display = edit ? '' : 'none';
+  $('arrTools').style.display = 'none';   // 2026-12-23d：品番は台帳の5品番だけなので、追加はしない
   renderArrPad(edit, nb);
   if (keep){ const el = $('arrTable').querySelector(`input[data-ap="${CSS.escape(keep.split('|')[0])}"][data-ab="${keep.split('|')[1]}"]`); if (el){ el.focus({preventScroll:true}); el.select(); } }
 }
@@ -1613,7 +1612,7 @@ function renderArr(){
 let apBin = 0, apP = '', apBuf = '', apFor = '';
 function apRowsOf(b){                                  // その便に出す品番：予定がある・実績を入れた・予定外で追加した
   const ad = AD(), act = (ad.arr && ad.arr.act) || {};
-  return arrRows().filter(p => ((plan.rows.get(p)||[])[b] || 0) > 0 || (act[p] && (act[p][b] !== undefined || !Object.keys(act[p]).length)));
+  return arrRows();                                    // 2026-12-23d：どの便も台帳の5品番
 }
 function apNext(b, after){                             // 次に入れる品番（まだ入れていないもの。無ければ次の行）
   const rows = apRowsOf(b), act = (AD().arr && AD().arr.act) || {}, i = rows.indexOf(after);
@@ -1842,16 +1841,13 @@ async function ocrRead(durl){
   }finally{ ocrBusy = false; $('btnOcrAgain').disabled = !ocrLast; }
 }
 // 紙の品番を、ツールの品番にそろえる（空白・全角を直し、「5けた-5けた-○○」は表示品番に）
-const PAPER_ORDER = ['S7606T-60270','S7606T-60290','S7606T-35091','G9611-42010','G9611-30010'];   // 引取実績の台帳の上からの並び
 // 2026-12-23：紙の「77606-○○○○○」は、かんばんの「S7606T-○○○○○」と同じ品物
 const ocrPart = p => showPart(toHalf(String(p)).toUpperCase().replace(/\s+/g,'')).replace(/^77606-(\w{5})$/, 'S7606T-$1');
 function drawOcr(){
   const ad = AD(), act = (ad.arr && ad.arr.act) || {};
   // 2026-12-22f：表に出すのは紙にのっている品番だけ（紙にない品番は読めないので、出しても空欄が並ぶだけ）
   // 2026-12-23b：並びは紙（引取実績の台帳）と同じ順。台帳にない品番は、AIが読んだ順で後ろに
-  const seen = [...new Set(ocrRes.cells.map(c => ocrPart(c.part)))].filter(p => PART_RE.test(p));
-  const rk = p => { const i = PAPER_ORDER.indexOf(p); return i < 0 ? 100 + seen.indexOf(p) : i; };
-  const parts = seen.sort((a,b) => rk(a) - rk(b));
+  const parts = PAPER_ORDER.slice();                      // 2026-12-23d：台帳の5品番だけ（台帳の並び）
   const nb = Math.max(set.bins, ...ocrRes.cells.map(c => c.bin));
   const cell = {}; for (const c of ocrRes.cells){ cell[ocrPart(c.part)+'|'+c.bin] = c; }
   const binHas = b => ocrRes.cells.some(c => c.bin === b && c.n !== null && c.n !== undefined);
@@ -1860,7 +1856,7 @@ function drawOcr(){
   for (let b=1;b<=nb;b++) h += `<th>${b}${t('bin')}</th>`;
   h += '</tr></thead><tbody>';
   for (const p of parts){
-    const pr = plan.rows.get(p) || [], extra = !plan.rows.has(p);
+    const pr = plan.rows.get(p) || [], extra = false;
     h += `<tr><td class="pn">${esc(p)}${extra ? `<small>${t('ocrExtra')}</small>` : ''}</td>`;
     for (let b=1;b<=nb;b++){
       const c = cell[p+'|'+b], pv = pr[b]||0, old = act[p] && act[p][b];
