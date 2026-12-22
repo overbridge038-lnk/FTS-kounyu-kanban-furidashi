@@ -227,6 +227,13 @@
   #arrTable input[type=number]{-moz-appearance:textfield}
   #arrTable tfoot td{font-size:15px;line-height:1.3}
   #arrTable td.ac{min-width:66px;padding:3px}
+  /* 2026-12-23：品番ごとに上＝振出・下＝入荷の2段 */
+  #arrTable tr.fr td{border-top:3px solid #8a94a6}
+  #arrTable td.kb{font-size:14px;font-weight:bold;white-space:nowrap;padding:2px 6px}
+  #arrTable tr.fr td.kb{color:#1f5fd0;background:#eef3ff} #arrTable tr.nr td.kb{color:#1e7a3a;background:#e9f7ee}
+  #arrTable td.fv{font-size:18px;color:#1f5fd0;background:#f6f8fd}
+  #arrTable tr.extra td.fv{background:#fff2cc}
+  #arrTable input[data-ap]{width:58px;font-size:22px;padding:4px;text-align:center;border:2px solid var(--line);border-radius:6px;background:#fff}
   #arrTable td.ac small{display:block;font-size:13px;color:#555}
   #arrTable td.ac b{font-size:20px}
   #arrTable td.ac input{width:58px;font-size:22px;padding:4px;text-align:center;border:2px solid var(--line);border-radius:6px;background:#fff}
@@ -278,7 +285,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-22f <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-23 <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -392,6 +399,7 @@
       </div>
     </div>
     <div style="overflow:auto"><table id="arrTable"></table></div>
+    <div class="row" id="arrClrRow" style="margin-top:10px"><button class="btn sub" id="btnArrClr" data-t="arrClr">🗑 この日の入荷の数を全部消す</button></div>
     <div class="row noView" id="arrTools" style="margin-top:10px">
       <input id="arrAdd" autocomplete="off" data-tp="arrAddPh" placeholder="予定にない品番">
       <button class="btn sub" id="btnArrAdd" data-t="arrAddBtn">＋ 品番を追加</button>
@@ -468,7 +476,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-22f
+   購入かんばん 便別集計  ver 2026-12-23
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -476,7 +484,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-22f';
+const VER = '2026-12-23';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -534,7 +542,7 @@ const T2 = {
    calNote:'緑＝送信済み・黄＝未送信（数字は枚数）。「入」＝入荷確認を入力した日（赤は予定と差あり）。',
    kana:'日本語入力（かな）になっています。読めません。タブレットの日本語入力を切って（半角／英数）、もう一度読んでください',arrTitle:'入荷確認（振出し → 入荷）',arrInfo:'入荷日 {d} ← 振出し日 {f}（前の稼働日の同じ便）',arrLoading:'振出しのデータを読み込み中…',arrNoPlan:'振出し日 {f} のデータが見つかりません（予定0として表示）',arrErr:'振出しのデータを読み込めませんでした：{e}',
    arrLock:'今日ではない日は見るだけです。入力するときは上の「この日に読む」を押してください',arrFill:'＝予定',arrPlan:'予定',arrAct:'実績',arrDiff:'差',arrCum:'今月の差の累計',arrWhy:'理由',arrLeft:'未入力 {n}マス',arrAllDone:'全部入力済み',
-   arrAddPh:'予定にない品番',arrAddBtn:'＋ 品番を追加',arrAddBad:'品番の形がちがいます',arrNote:'各マスの上の小さい数字＝予定（前の稼働日に振出した枚数）。下の欄に実際に入荷した枚数を入れる。緑＝予定どおり・赤＝足りない・黄＝多い。「＝予定」でその便の空欄を予定どおりにできる。',
+   arrAddPh:'予定にない品番',arrAddBtn:'＋ 品番を追加',arrAddBad:'品番の形がちがいます',arrNote:'品番ごとに、上の段＝振出（前の稼働日に振出した枚数）、下の段＝入荷（実際に入荷した枚数を入れる）。緑＝予定どおり・赤＝足りない・黄＝多い。「＝予定」でその便の空欄を予定どおりにできる。',
    arrFillQ:'{b}便の空欄を、予定どおりの枚数で埋めますか？',apTitle:'入荷数の入力（入荷した便を押す）',apBs:'1字消す',apEq:'＝予定',apOk:'決定 → 次へ',apPlan:'予定',apAct:'実績',apNone:'この便の入荷予定はありません（予定外は下の「＋品番を追加」）',apAll:'✔ この便は全部入力しました',apEnter:'数字を押してください',acBack:'作業日（{d}）の入荷にもどす',acNote:'数字＝その日の入荷予定の枚数（前の稼働日の振出し）。緑＝入力済み・予定どおり／赤＝入力済み・差あり／灰＝まだ入力していない／青＝これから入荷。日を押すと、その日の入荷確認を出す（上の作業日は変わらない）',arrLockOther:'過去の日なので見るだけです。入力するときは、上の作業日をその日にして「この日に読む」を押してください',why:['','遅れ','分納','前倒し','誤品','その他'],arrNone:'この日の入荷予定はありません'},
  id:{reload:'Muat ulang',viewMsg:'Hanya lihat (kantor) — data dari Drive {t}',viewLoading:'Memuat dari Drive…',viewNone:'Tidak ada data di Drive untuk hari ini',viewErr:'Gagal memuat: {e}',cloudOk:'☁ Tersimpan di Drive',cloudWait:'☁ Menyimpan…',cloudPend:'☁ Menunggu {n} hari',cloudNg:'☁ Gagal simpan ke Drive (dicoba lagi otomatis)',
    kana:'Input Jepang (kana) aktif. Matikan input Jepang (alfanumerik) lalu baca lagi',arrTitle:'Cek kedatangan (pesan → datang)',arrInfo:'Tanggal datang {d} ← tanggal pesan {f}',arrLoading:'Memuat data pesanan…',arrLock:'Bukan hari ini: hanya lihat. Tekan "Baca di hari ini" untuk mengisi',arrFill:'=Rencana',arrPlan:'Rencana',arrAct:'Aktual',arrDiff:'Selisih',arrCum:'Akumulasi bulan ini',arrWhy:'Alasan',arrLeft:'Belum diisi {n}',arrAllDone:'Semua terisi',arrAddBtn:'+ Tambah part',arrAddPh:'Part di luar rencana',
@@ -545,7 +553,7 @@ const T2 = {
  en:{reload:'Reload',viewMsg:'View only (office) — data from Drive {t}',viewLoading:'Loading from Drive…',viewNone:'No data in Drive for this day',viewErr:'Could not load: {e}',viewNoGas:'Enter the GAS URL and passphrase in settings',liveTitle:'Floor status',liveAt:'updated {t} (every 5 s)',liveNone:'No scans yet today or next work day ({d})',liveTh:['Device','Work day','Bin','In this bin','Last scan','Status',''],liveOn:'Scanning',liveIdle:'Stopped ({m} min ago)',liveOff:'Not scanning',liveDone:'Bin {b} sent',liveToday:'Today',liveDay:'for {d}',liveSee:'Show this day',liveRecentT:'Latest kanban (newest first)',liveRTh:['Time','Work day','Bin','Part No.','Device'],liveNgT:'Errors (last 30 min)',liveBin:'Scanning',viewOld:'GAS does not match this version (GAS ver: {v}). Redeploy GAS ver 2026-12-17b or check the GAS URL',viewBadJson:'Cannot read the GAS reply. Check that the deployment is open to anyone and the URL ends with /exec',cloudOk:'☁ Saved to Drive',cloudWait:'☁ Saving…',cloudPend:'☁ Waiting {n} day(s)',cloudNg:'☁ Cannot save to Drive (retrying)',
    setView:'View only (office PC): no scanning or input, just view Drive data',setHol:'Holidays besides weekends: tap = holiday (red), tap again to undo',holList:'Holidays: {l}',holNone:'No holidays (weekends are off)',arrExtra:'Not planned',calNote:'Green=sent, yellow=not sent (number=kanban). "In"=arrivals entered (red=difference).',
    kana:'Japanese input (kana) is on. Turn off Japanese input (alphanumeric) and scan again',arrTitle:'Arrival check (order → arrival)',arrInfo:'Arrival {d} ← ordered {f} (previous work day, same bin)',arrLoading:'Loading order data…',arrNoPlan:'No order data for {f} (plan shown as 0)',arrErr:'Could not load order data: {e}',arrLock:'Not today: view only. Press "Scan on this day" to enter',arrFill:'=Plan',arrPlan:'Plan',arrAct:'Actual',arrDiff:'Diff',arrCum:'Month total diff',arrWhy:'Reason',arrLeft:'{n} cells empty',arrAllDone:'All entered',arrAddPh:'Part not in plan',arrAddBtn:'+ Add part',apTitle:'Enter arrivals (tap the bin that arrived)',apBs:'Del',apEq:'=Plan',apOk:'OK → next',apPlan:'Plan',apAct:'Actual',apNone:'No plan for this bin (use "+ Add part" below)',apAll:'✔ All entered for this bin',apEnter:'Press the numbers',acBack:'Back to arrivals of the work day ({d})',acNote:'Number = planned kanban (ordered on the previous work day). Green=entered, as planned / red=entered, different / gray=not entered / blue=coming. Tap a day to show its arrival check (the work day above does not change)',arrLockOther:'Past day: view only. To enter, set the work day above to that day and press "Scan on this day"',arrAddBad:'Invalid part number',
-   arrNote:'Small number = plan (ordered on the previous work day). Enter the kanban that arrived. Green=OK, red=short, yellow=over. "=Plan" fills the empty cells of that bin.',arrFillQ:'Fill empty cells of Bin {b} with the plan?',why:['','Late','Partial','Early','Wrong part','Other'],arrNone:'No arrivals planned for this day'}
+   arrNote:'Upper row = ordered (previous work day). Lower row = enter the kanban that arrived. Green=OK, red=short, yellow=over. "=Plan" fills the empty cells of that bin.',arrFillQ:'Fill empty cells of Bin {b} with the plan?',why:['','Late','Partial','Early','Wrong part','Other'],arrNone:'No arrivals planned for this day'}
 };
 for (const k in T2) Object.assign(T[k], T2[k]);
 /* 2026-12-17h：蓄積モード（リーダーに読みためて、まとめて転送）の言葉 */
@@ -607,12 +615,12 @@ const T3 = {
 for (const k in T3) Object.assign(T[k], T3[k]);
 /* 2026-12-22：引取実績の紙を撮って読む */
 const T4 = {
- ja:{ocrBtn:'📷 引取実績の紙を撮って読む',pk1:'① 写真の上で、{day}日の列のいちばん上（日付の数字「{day}」）を押す',pk2:'② 同じ列のいちばん下（10便のいちばん下の行）を押す',pk3:'③ 帯が{day}日の列に重なったら「この列を読む」\n（ずれたら ◀ ▶・太さで合わせる）',pkReset:'押し直す',pkLeft:'◀ 左へ',pkRight:'右へ ▶',pkThin:'帯を細く',pkThick:'帯を太く',pkGo:'この列を読む',ocrHdrNg:'⚠ AIが読んだ列の日付は「{h}日」でした（選んだ日は{day}日）。列がずれています。「列を指し直す」で帯を合わせ直してください',ocrHdrQ:'AIが読んだ列の日付が {h}日 で、選んだ日（{day}日）とちがいます。それでも入れますか？',ocrDrop:'ここに紙の写真をドラッグ＆ドロップ（Ctrl+V で貼り付けもできます）',ocrSaving:'ドライブに保存中…',ocrNoImg:'写真（画像）ではありません',ocrTitle:'引取実績の紙の読み取り：{d}（{day}日の列）',ocrWait:'読み取り中…（20〜60秒）そのまま待ってください',ocrNg:'読み取れませんでした：{e}',
+ ja:{ocrBtn:'📷 引取実績の紙を撮って読む',arrFr:'振出',arrIn:'入荷',arrSumC:'計',arrClr:'🗑 この日の入荷の数を全部消す',arrClrQ:'{d} の入荷の数を全部消します。\n（振出しのQRで読んだデータは消えません）\nよろしいですか？',arrClrDone:'入荷の数を消しました',pk1:'① 写真の上で、{day}日の列のいちばん上（日付の数字「{day}」）を押す',pk2:'② 同じ列のいちばん下（10便のいちばん下の行）を押す',pk3:'③ 帯が{day}日の列に重なったら「この列を読む」\n（ずれたら ◀ ▶・太さで合わせる）',pkReset:'押し直す',pkLeft:'◀ 左へ',pkRight:'右へ ▶',pkThin:'帯を細く',pkThick:'帯を太く',pkGo:'この列を読む',ocrHdrNg:'⚠ AIが読んだ列の日付は「{h}日」でした（選んだ日は{day}日）。列がずれています。「列を指し直す」で帯を合わせ直してください',ocrHdrQ:'AIが読んだ列の日付が {h}日 で、選んだ日（{day}日）とちがいます。それでも入れますか？',ocrDrop:'ここに紙の写真をドラッグ＆ドロップ（Ctrl+V で貼り付けもできます）',ocrSaving:'ドライブに保存中…',ocrNoImg:'写真（画像）ではありません',ocrTitle:'引取実績の紙の読み取り：{d}（{day}日の列）',ocrWait:'読み取り中…（20〜60秒）そのまま待ってください',ocrNg:'読み取れませんでした：{e}',
    ocrOldGas:'GASがこの機能に合っていません。GASを ver 2026-12-22 にして「新しいバージョン」でデプロイし直してください',ocrNoGas:'⚙設定でGASのURLと合言葉を入れてください',
    ocrOk:'読み取りました。写真と見比べて、ちがうマスを直してから「この数で入れる」を押してください（黄色＝AIが迷ったマス）',ocrNone:'{day}日の列に数字が見つかりませんでした。{n}',
    ocrNoteT:'小さい数字＝予定。黄色＝AIが迷ったマス（必ず写真で確認）。オレンジの枠＝前に入れた数とちがう。紙にのっている品番で、数字のある便の空欄は0（引取なし）として入れる。全部空欄の便・紙にのっていない品番は入れない。',
    ocrGo:'この数で入れる',ocrRetry:'撮り直す',ocrAgain:'同じ写真でもう一度読む',ocrRepick:'列を指し直す',ocrBusyG:'Googleのサーバーが混んでいます（{c}）。自動で4回やり直しましたが読めませんでした。少し（数分）待って「同じ写真でもう一度読む」を押してください',ocrDone:'紙から {n}マスを入れました',ocrUnsureQ:'黄色（AIが迷った）マスが {n}こあります。写真と見比べましたか？',ocrExtra:'⚠ 予定外',ocrPrev:'前 {v}',ocrLock:'この日は入力できません（GASの設定がない・読み込み中）'},
- en:{ocrBtn:'📷 Photo of the pickup sheet',pk1:'① Tap the top of the column for day {day} (the date number)',pk2:'② Tap the bottom of the same column',pk3:'③ If the band covers column {day} exactly, press "Read this column". Otherwise adjust or tap again',pkReset:'Tap again',pkLeft:'◀ Left',pkRight:'Right ▶',pkThin:'Thinner',pkThick:'Thicker',pkGo:'Read this column',ocrHdrNg:'⚠ The AI read the column of day {h} (selected {day}). Point the column again',ocrHdrQ:'The AI read day {h}, not {day}. Enter anyway?',ocrDrop:'Drag & drop the sheet photo here (or paste with Ctrl+V)',ocrSaving:'Saving to Drive…',ocrNoImg:'Not an image',ocrTitle:'Reading the pickup sheet: {d} (column {day})',ocrWait:'Reading… (20–60 s) please wait',ocrNg:'Could not read: {e}',
+ en:{ocrBtn:'📷 Photo of the pickup sheet',arrFr:'Order',arrIn:'Arrived',arrSumC:'Sum',arrClr:'🗑 Clear all arrivals of this day',arrClrQ:'Clear all arrival counts of {d}?\n(Order QR data is kept)',arrClrDone:'Cleared',pk1:'① Tap the top of the column for day {day} (the date number)',pk2:'② Tap the bottom of the same column',pk3:'③ If the band covers column {day} exactly, press "Read this column". Otherwise adjust or tap again',pkReset:'Tap again',pkLeft:'◀ Left',pkRight:'Right ▶',pkThin:'Thinner',pkThick:'Thicker',pkGo:'Read this column',ocrHdrNg:'⚠ The AI read the column of day {h} (selected {day}). Point the column again',ocrHdrQ:'The AI read day {h}, not {day}. Enter anyway?',ocrDrop:'Drag & drop the sheet photo here (or paste with Ctrl+V)',ocrSaving:'Saving to Drive…',ocrNoImg:'Not an image',ocrTitle:'Reading the pickup sheet: {d} (column {day})',ocrWait:'Reading… (20–60 s) please wait',ocrNg:'Could not read: {e}',
    ocrOldGas:'GAS is too old for this. Redeploy GAS ver 2026-12-22',ocrNoGas:'Enter the GAS URL and passphrase in settings',
    ocrOk:'Read. Compare with the photo, fix wrong cells, then press "Enter these numbers" (yellow = AI unsure)',ocrNone:'No numbers found in column {day}. {n}',
    ocrNoteT:'Small number = plan. Yellow = AI unsure (check the photo). Orange frame = differs from what was entered before. Blank cells in a bin with numbers are entered as 0. Bins with no numbers are not entered.',
@@ -694,7 +702,8 @@ const anyUnsent = () => unsentOf(data);
 function unsentOf(d){ return d.scans.some(s => !(d.sent[s.b] && d.sent[s.b].n === d.scans.filter(x=>x.b===s.b).length)); }
 // 入荷確認で入力したマスの数
 const arrCells = d => { let n=0; const a = d.arr && d.arr.act || {}; for (const p in a) n += Object.keys(a[p]).length; return n; };
-const hasContent = d => !!(d.scans.length || d.ng.length || arrCells(d) || (d.arr && Object.values(d.arr.why||{}).some(Boolean)));
+// 2026-12-23：入荷確認を一度でも入れた日（arrTs あり）は、全部消したあとも中身ありとして送る（消したことをドライブに伝えるため）
+const hasContent = d => !!(d.scans.length || d.ng.length || arrCells(d) || (d.arr && Object.values(d.arr.why||{}).some(Boolean)) || (d.arr && d.arrTs));
 // カレンダー用の一覧：n=枚数 u=未送信あり a=入荷の入力マス数 df=品番ごとの差（入荷−予定、0は入れない）
 function daySum(d){ const o = {n:d.scans.length, u:unsentOf(d)?1:0}; const a = arrCells(d); if (a){ o.a = a; if (d.arr.df && Object.keys(d.arr.df).length) o.df = d.arr.df; } return o; }
 /* ---------- 日ごとの保存（2026-12-16g） ----------
@@ -1532,7 +1541,8 @@ function renderArr(){
   if (plan.date !== ad.date && !plan.loading) { plan = {date:ad.date, from:'', rows:new Map(), loading:true}; }
   if (!plan.loading && ad !== data && plan.from === data.date){ plan.rows = pileOf(data.scans); plan.found = true; plan.err = ''; }   // 明日の入荷：今読んでいる振出しをそのまま予定にする
   drawArrCal();
-  $('ocrRow').style.display = ocrCan() ? '' : 'none';   // 2026-12-22b：紙の読み取りは事務所（閲覧専用）・過ぎた日でも使える
+  $('ocrRow').style.display = ocrCan() ? '' : 'none';
+  $('arrClrRow').style.display = (arrEdit() || ocrCan()) && arrCells(ad) ? '' : 'none';   // 2026-12-23：入荷の数を全部消す   // 2026-12-22b：紙の読み取りは事務所（閲覧専用）・過ぎた日でも使える
   const ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.ap ? ae.dataset.ap+'|'+ae.dataset.ab : '';
   const act = (ad.arr && ad.arr.act) || {}, why = (ad.arr && ad.arr.why) || {};
   const nb = Math.max(ad === data ? maxBin() : set.bins, ...[...plan.rows.values()].map(a => a.length-1));
@@ -1540,32 +1550,36 @@ function renderArr(){
   const edit = arrEdit(), rows = arrRows();
   let left = 0;
   // 表
-  let h = `<thead><tr><th>${t('part')}</th>`;
+  let h = `<thead><tr><th>${t('part')}</th><th></th>`;
   for (let b=1;b<=nb;b++) h += `<th>${b}${t('bin')}${edit ? `<button data-fill="${b}">${t('arrFill')}</button>` : ''}</th>`;
-  h += `<th>${t('arrPlan')}</th><th>${t('arrAct')}</th><th>${t('arrDiff')}</th><th>${t('arrCum')}</th><th>${t('arrWhy')}</th></tr></thead><tbody>`;
+  h += `<th>${t('arrSumC')}</th><th>${t('arrDiff')}</th><th>${t('arrCum')}</th><th>${t('arrWhy')}</th></tr></thead><tbody>`;
   const cP = new Array(nb+1).fill(0), cA = new Array(nb+1).fill(0); let tP=0, tA=0, tD=0;
   for (const p of rows){
     const pr = plan.rows.get(p) || [], ac = act[p] || {};
     let sP=0, sA=0, sD=0, any=false;
     const extra = !plan.loading && !plan.rows.has(p);       // 予定にない品番が入荷した＝黄色で目立たせる
-    h += `<tr class="${extra ? 'extra' : ''}"><td class="pn">${esc(p)}${extra ? `<small>⚠ ${t('arrExtra')}</small>` : ''}</td>`;
+    let up = '', dn = '';
     for (let b=1;b<=nb;b++){
       const pv = pr[b]||0, av = ac[b];
       sP += pv; cP[b] += pv;
       if (av !== undefined){ sA += av; sD += av - pv; cA[b] += av; any = true; } else if (pv) left++;
       const cls = av === undefined ? (pv ? 'wait' : '') : av === pv ? 'eq' : av < pv ? 'lt' : 'gt';
-      const inp = edit ? `<input type="number" inputmode="numeric" min="0" max="999" data-ap="${esc(p)}" data-ab="${b}" value="${av ?? ''}">` : `<b>${av ?? ''}</b>`;
-      h += `<td class="ac ${cls}"><small>${pv ? t('arrPlan').slice(0,1)+pv : '&nbsp;'}</small>${inp}</td>`;
+      const inp = edit ? `<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" data-ap="${esc(p)}" data-ab="${b}" value="${av ?? ''}">` : `<b>${av ?? ''}</b>`;
+      up += `<td class="fv">${pv || ''}</td>`;
+      dn += `<td class="ac ${cls}">${inp}</td>`;
     }
     tP += sP; tA += sA; tD += sD;
     const cum = monthCum(p);
     const sel = edit ? `<select data-why="${esc(p)}">${whyList().map((w,i)=>`<option value="${i}" ${String(why[p]||0)===String(i)?'selected':''}>${esc(w)}</option>`).join('')}</select>` : esc(whyList()[why[p]||0]||'');
-    h += `<td><b>${sP}</b></td><td><b>${any ? sA : ''}</b></td><td class="${any ? dcls(sD) : ''}">${any ? sg(sD) : ''}</td><td class="${cum||any ? dcls(cum) : ''}">${cum||any ? sg(cum) : ''}</td><td>${sel}</td></tr>`;
+    h += `<tr class="fr ${extra ? 'extra' : ''}"><td class="pn" rowspan="2">${esc(p)}${extra ? `<small>⚠ ${t('arrExtra')}</small>` : ''}</td><td class="kb">${t('arrFr')}</td>${up}<td class="fv"><b>${sP}</b></td>`
+      + `<td rowspan="2" class="${any ? dcls(sD) : ''}">${any ? sg(sD) : ''}</td><td rowspan="2" class="${cum||any ? dcls(cum) : ''}">${cum||any ? sg(cum) : ''}</td><td rowspan="2">${sel}</td></tr>`
+      + `<tr class="nr ${extra ? 'extra' : ''}"><td class="kb">${t('arrIn')}</td>${dn}<td><b>${any ? sA : ''}</b></td></tr>`;
   }
-  h += `</tbody><tfoot><tr><td>${t('sum')}</td>`;
-  const pl = t('arrPlan').slice(0,1), al = t('arrAct').slice(0,1);
-  for (let b=1;b<=nb;b++) h += `<td>${cP[b] ? pl+cP[b] : ''}${cA[b] ? '<br>'+al+cA[b] : ''}</td>`;
-  h += `<td>${tP}</td><td>${tA||''}</td><td class="${dcls(tD)}">${tA||tD ? sg(tD) : ''}</td><td></td><td></td></tr></tfoot>`;
+  h += `</tbody><tfoot><tr class="fr"><td rowspan="2">${t('sum')}</td><td class="kb">${t('arrFr')}</td>`;
+  for (let b=1;b<=nb;b++) h += `<td>${cP[b] || ''}</td>`;
+  h += `<td>${tP}</td><td rowspan="2" class="${dcls(tD)}">${tA||tD ? sg(tD) : ''}</td><td rowspan="2"></td><td rowspan="2"></td></tr><tr class="nr"><td class="kb">${t('arrIn')}</td>`;
+  for (let b=1;b<=nb;b++) h += `<td>${cA[b] || ''}</td>`;
+  h += `<td>${tA||''}</td></tr></tfoot>`;
   $('arrTable').innerHTML = rows.length ? h : `<tbody><tr><td>${plan.loading ? t('arrLoading') : t('arrNone')}</td></tr></tbody>`;
   // 説明の行
   let info = `<span class="dt">${t('arrInfo',{d:dl(ad.date), f:plan.from ? dl(plan.from) : '…'})}</span><br>`;
@@ -1649,6 +1663,7 @@ function arrSet(inp){                                   // 入力欄の値を da
   if (n === undefined) delete a.act[p][b]; else a.act[p][b] = n;
   arrCommit(); return true;
 }
+$('arrTable').addEventListener('input', e => { const i = e.target; if (!i.dataset || !i.dataset.ap) return; const v = toHalf(i.value).replace(/[^0-9]/g, '').slice(0, 3); if (v !== i.value) i.value = v; });   // 2026-12-23：数字だけ（上下の矢印なし）
 $('arrTable').addEventListener('change', e => {
   if (e.target.matches('input[data-ap]')){ if (arrSet(e.target)) setTimeout(renderArr, 0); }
   else if (e.target.matches('select[data-why]') && arrEdit()){ const a = arrObj(); const v = +e.target.value; if (v) a.why[e.target.dataset.why] = v; else delete a.why[e.target.dataset.why]; arrCommit(); setTimeout(renderArr, 0); }
@@ -1813,7 +1828,8 @@ async function ocrRead(durl){
   }finally{ ocrBusy = false; $('btnOcrAgain').disabled = !ocrLast; }
 }
 // 紙の品番を、ツールの品番にそろえる（空白・全角を直し、「5けた-5けた-○○」は表示品番に）
-const ocrPart = p => showPart(toHalf(String(p)).toUpperCase().replace(/\s+/g,''));
+// 2026-12-23：紙の「77606-○○○○○」は、かんばんの「S7606T-○○○○○」と同じ品物
+const ocrPart = p => showPart(toHalf(String(p)).toUpperCase().replace(/\s+/g,'')).replace(/^77606-(\w{5})$/, 'S7606T-$1');
 function drawOcr(){
   const ad = AD(), act = (ad.arr && ad.arr.act) || {};
   // 2026-12-22f：表に出すのは紙にのっている品番だけ（紙にない品番は読めないので、出しても空欄が並ぶだけ）
@@ -1855,6 +1871,27 @@ $('ocrTable').addEventListener('keydown', e => {
   if (nx) nx.focus(); else e.target.blur();
 });
 $('ocrImg').onclick = () => $('ocrWrap').classList.toggle('bigImg');   // 写真を押すと大きく（もう一度で戻る）
+// 事務所（閲覧専用）：この日の入荷確認だけをGASに送る。GASは入荷確認の新しい方を残す（読み取りのデータには触らない）
+async function arrSaveView(ad){
+  const a = ad.arr; a.plan = planObj(plan.rows); a.df = arrDf(); a.at = new Date().toLocaleString('ja-JP'); ad.arrTs = Date.now();
+  try{
+    const j = await gasCall(Object.assign({action:'save', day:{date:ad.date, arr:ad.arr, arrTs:ad.arrTs, scans:[], ng:[], del:[], sent:{}}}, arrListOf(ad) ? {arrList:arrListOf(ad)} : {}));
+    if (j.day){ const nd = fixDay(j.day); viewCache[ad.date] = nd; viewVer[ad.date] = j.ver || '';
+      if (ad.date === data.date){ nd.cur = data.cur || 0; data = nd; }
+      if (arrDate === ad.date && arrDay) arrDay = nd; }
+  }catch(er){ viewVer[ad.date] = ''; throw er; }      // 保存できなかった：次の読み直しでドライブの中身にもどす
+}
+// 2026-12-23：この日の入荷の数を全部消す（振出しのQRのデータには触らない）
+$('btnArrClr').onclick = async () => {
+  const ad = AD(); if (!arrCells(ad) || !(arrEdit() || ocrCan())) return;
+  if (!confirm(t('arrClrQ', {d:dLabel(ad.date)}))) return;
+  const a = arrObj(); a.act = {}; a.why = {};
+  try{
+    if (!set.view) arrCommit(); else await arrSaveView(ad);
+  }catch(er){ alert(t('ocrNg', {e:er.message})); return; }
+  renderArr();
+  $('arrInfo').insertAdjacentHTML('afterbegin', `<div style="font-weight:bold;color:var(--ok)">✔ ${esc(t('arrClrDone'))}</div>`);
+};
 $('btnOcrGo').onclick = async () => {
   if (!ocrRes || !ocrCan() || AD().date !== ocrRes.date){ alert(t('ocrLock')); return; }
   if (ocrRes.hdr && +ocrRes.hdr !== ocrRes.day && !confirm(t('ocrHdrQ', {h:ocrRes.hdr, day:ocrRes.day}))) return;
@@ -1870,18 +1907,9 @@ $('btnOcrGo').onclick = async () => {
   const ad = AD();
   if (!set.view){ arrCommit(); }
   else {
-    // 事務所（閲覧専用）：この日の入荷確認だけをGASに送る。GASは入荷確認の新しい方を残す（読み取りのデータには触らない）
-    a.plan = planObj(plan.rows); a.df = arrDf(); a.at = new Date().toLocaleString('ja-JP'); ad.arrTs = Date.now();
     const st = $('ocrState'); st.className = ''; st.textContent = t('ocrSaving'); $('btnOcrGo').disabled = true;
-    try{
-      const j = await gasCall(Object.assign({action:'save', day:{date:ad.date, arr:ad.arr, arrTs:ad.arrTs, scans:[], ng:[], del:[], sent:{}}}, arrListOf(ad) ? {arrList:arrListOf(ad)} : {}));
-      if (j.day){ const nd = fixDay(j.day); viewCache[ad.date] = nd; viewVer[ad.date] = j.ver || '';
-        if (ad.date === data.date){ nd.cur = data.cur || 0; data = nd; }
-        if (arrDate === ad.date && arrDay) arrDay = nd; }
-    }catch(er){
-      viewVer[ad.date] = '';                               // 保存できなかった：次の読み直しでドライブの中身にもどす
-      st.className = 'ng'; st.textContent = t('ocrNg', {e:er.message}); $('btnOcrGo').disabled = false; return;
-    }
+    try{ await arrSaveView(ad); }
+    catch(er){ st.className = 'ng'; st.textContent = t('ocrNg', {e:er.message}); $('btnOcrGo').disabled = false; return; }
   }
   $('mOcr').classList.remove('show'); ocrRes = null; renderArr();
   $('arrInfo').insertAdjacentHTML('afterbegin', `<div class="ok" style="font-weight:bold;color:var(--ok)">✔ ${esc(t('ocrDone',{n}))}</div>`);
