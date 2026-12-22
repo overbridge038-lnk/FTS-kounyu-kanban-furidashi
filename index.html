@@ -255,6 +255,13 @@
   #ocrTable td.pn{white-space:nowrap;text-align:left;font-weight:bold}
   #ocrTable td{min-width:68px}
   #ocrNote{font-size:15px;color:#444;margin:6px 0}
+  #ocrPick{display:none} #mOcr.pick #ocrPick{display:block} #mOcr.pick #ocrWrap,#mOcr.pick #btnOcrGo,#mOcr.pick #btnOcrAgain,#mOcr.pick #btnOcrRepick{display:none}
+  #ocrPickMsg{font-size:22px;font-weight:bold;color:#1f3a7a;margin:6px 0;white-space:pre-line}
+  #ocrCv{display:block;width:100%;max-width:1000px;border:2px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair}
+  .pickBtns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+  .pickBtns button{font-size:19px;padding:10px 14px;border-radius:10px;border:2px solid var(--base);background:#fff;font-weight:bold}
+  .pickBtns button.go{background:var(--ok);color:#fff;border-color:var(--ok)}
+  .pickBtns button:disabled{opacity:.3}
   #btnOcrGo:disabled,#btnOcrAgain:disabled{opacity:.3;cursor:not-allowed}   /* 読めなかったときは押せないと分かるように */
   #arrAdd{font-size:18px;padding:10px;border:2px solid var(--line);border-radius:8px;width:260px}
 </style>
@@ -263,7 +270,7 @@
 <header>
   <h1 data-t="title">購入かんばん 便別集計</h1>
   <span id="cloud"></span>
-  <span class="ver">ver 2026-12-22d <span id="tidShow"></span></span>
+  <span class="ver">ver 2026-12-22e <span id="tidShow"></span></span>
   <select id="lang" aria-label="language">
     <option value="ja">日本語</option>
     <option value="id">Indonesia</option>
@@ -421,11 +428,23 @@
 <div class="modal" id="mOcr"><div class="box">
   <h2 id="ocrTitle"></h2>
   <div id="ocrState"></div>
+  <!-- 2026-12-22e：読む列を写真の上で指す（いちばん上の日付 → いちばん下） -->
+  <div id="ocrPick">
+    <div id="ocrPickMsg"></div>
+    <div class="pickBtns">
+      <button id="pkReset" data-t="pkReset">押し直す</button>
+      <button id="pkLeft" data-t="pkLeft">◀ 左へ</button><button id="pkRight" data-t="pkRight">右へ ▶</button>
+      <button id="pkThin" data-t="pkThin">帯を細く</button><button id="pkThick" data-t="pkThick">帯を太く</button>
+      <button id="pkGo" class="go" data-t="pkGo">この列を読む</button>
+    </div>
+    <canvas id="ocrCv"></canvas>
+  </div>
   <div id="ocrWrap"><img id="ocrImg" alt=""><div style="overflow:auto;flex:1"><table id="ocrTable"></table></div></div>
   <p id="ocrNote"></p>
   <button class="btn sub" id="btnOcrCancel" data-t="cancel">やめる</button>
   <button class="btn sub" id="btnOcrRetry" data-t="ocrRetry">撮り直す</button>
   <button class="btn sub" id="btnOcrAgain" data-t="ocrAgain">同じ写真でもう一度読む</button>
+  <button class="btn sub" id="btnOcrRepick" data-t="ocrRepick">列を指し直す</button>
   <button class="btn main" id="btnOcrGo" data-t="ocrGo">この数で入れる</button>
 </div></div>
 
@@ -439,7 +458,7 @@
 
 <script>
 /* =========================================================
-   購入かんばん 便別集計  ver 2026-12-22d
+   購入かんばん 便別集計  ver 2026-12-22e
    ・便を選んでQRを読む → 品番ごとに山積み
    ・全便終了で A4・1枚のExcelを作り、GAS経由で
      Googleドライブ保存＋Gmail送信
@@ -447,7 +466,7 @@
    ・閲覧専用（事務所のPC）：ドライブのデータを見るだけ。5秒ごとに読み直し、現場のようす（どの端末が何便を読んでいるか）を出す（2026-12-17d）
    ・入荷確認：前の稼働日の振出し＝この日の入荷予定。実績を手で入れて差を見る
    ========================================================= */
-const VER = '2026-12-22d';
+const VER = '2026-12-22e';
 const KEY_DATA = 'kkb_data_v1';
 const KEY_SET  = 'kkb_set_v1';
 
@@ -578,16 +597,16 @@ const T3 = {
 for (const k in T3) Object.assign(T[k], T3[k]);
 /* 2026-12-22：引取実績の紙を撮って読む */
 const T4 = {
- ja:{ocrBtn:'📷 引取実績の紙を撮って読む',ocrDrop:'ここに紙の写真をドラッグ＆ドロップ（Ctrl+V で貼り付けもできます）',ocrSaving:'ドライブに保存中…',ocrNoImg:'写真（画像）ではありません',ocrTitle:'引取実績の紙の読み取り：{d}（{day}日の列）',ocrWait:'読み取り中…（20〜60秒）そのまま待ってください',ocrNg:'読み取れませんでした：{e}',
+ ja:{ocrBtn:'📷 引取実績の紙を撮って読む',pk1:'① 写真の上で、{day}日の列のいちばん上（日付の数字「{day}」）を押す',pk2:'② 同じ列のいちばん下（10便のいちばん下の行）を押す',pk3:'③ 帯が{day}日の列に重なったら「この列を読む」\n（ずれたら ◀ ▶・太さで合わせる）',pkReset:'押し直す',pkLeft:'◀ 左へ',pkRight:'右へ ▶',pkThin:'帯を細く',pkThick:'帯を太く',pkGo:'この列を読む',ocrHdrNg:'⚠ AIが読んだ列の日付は「{h}日」でした（選んだ日は{day}日）。列がずれています。「列を指し直す」で帯を合わせ直してください',ocrHdrQ:'AIが読んだ列の日付が {h}日 で、選んだ日（{day}日）とちがいます。それでも入れますか？',ocrDrop:'ここに紙の写真をドラッグ＆ドロップ（Ctrl+V で貼り付けもできます）',ocrSaving:'ドライブに保存中…',ocrNoImg:'写真（画像）ではありません',ocrTitle:'引取実績の紙の読み取り：{d}（{day}日の列）',ocrWait:'読み取り中…（20〜60秒）そのまま待ってください',ocrNg:'読み取れませんでした：{e}',
    ocrOldGas:'GASがこの機能に合っていません。GASを ver 2026-12-22 にして「新しいバージョン」でデプロイし直してください',ocrNoGas:'⚙設定でGASのURLと合言葉を入れてください',
    ocrOk:'読み取りました。写真と見比べて、ちがうマスを直してから「この数で入れる」を押してください（黄色＝AIが迷ったマス）',ocrNone:'{day}日の列に数字が見つかりませんでした。{n}',
-   ocrNoteT:'小さい数字＝予定。黄色＝AIが迷ったマス（必ず写真で確認）。オレンジの枠＝前に入れた数とちがう。書いてある便の空欄は0（引取なし）として入れる。全部空欄の便は入れない（まだ入荷していない）。',
-   ocrGo:'この数で入れる',ocrRetry:'撮り直す',ocrAgain:'同じ写真でもう一度読む',ocrBusyG:'Googleのサーバーが混んでいます（{c}）。自動で4回やり直しましたが読めませんでした。少し（数分）待って「同じ写真でもう一度読む」を押してください',ocrDone:'紙から {n}マスを入れました',ocrUnsureQ:'黄色（AIが迷った）マスが {n}こあります。写真と見比べましたか？',ocrExtra:'⚠ 予定外',ocrPrev:'前 {v}',ocrLock:'この日は入力できません（GASの設定がない・読み込み中）'},
- en:{ocrBtn:'📷 Photo of the pickup sheet',ocrDrop:'Drag & drop the sheet photo here (or paste with Ctrl+V)',ocrSaving:'Saving to Drive…',ocrNoImg:'Not an image',ocrTitle:'Reading the pickup sheet: {d} (column {day})',ocrWait:'Reading… (20–60 s) please wait',ocrNg:'Could not read: {e}',
+   ocrNoteT:'小さい数字＝予定。黄色＝AIが迷ったマス（必ず写真で確認）。オレンジの枠＝前に入れた数とちがう。紙にのっている品番で、数字のある便の空欄は0（引取なし）として入れる。全部空欄の便・紙にのっていない品番は入れない。',
+   ocrGo:'この数で入れる',ocrRetry:'撮り直す',ocrAgain:'同じ写真でもう一度読む',ocrRepick:'列を指し直す',ocrBusyG:'Googleのサーバーが混んでいます（{c}）。自動で4回やり直しましたが読めませんでした。少し（数分）待って「同じ写真でもう一度読む」を押してください',ocrDone:'紙から {n}マスを入れました',ocrUnsureQ:'黄色（AIが迷った）マスが {n}こあります。写真と見比べましたか？',ocrExtra:'⚠ 予定外',ocrPrev:'前 {v}',ocrLock:'この日は入力できません（GASの設定がない・読み込み中）'},
+ en:{ocrBtn:'📷 Photo of the pickup sheet',pk1:'① Tap the top of the column for day {day} (the date number)',pk2:'② Tap the bottom of the same column',pk3:'③ If the band covers column {day} exactly, press "Read this column". Otherwise adjust or tap again',pkReset:'Tap again',pkLeft:'◀ Left',pkRight:'Right ▶',pkThin:'Thinner',pkThick:'Thicker',pkGo:'Read this column',ocrHdrNg:'⚠ The AI read the column of day {h} (selected {day}). Point the column again',ocrHdrQ:'The AI read day {h}, not {day}. Enter anyway?',ocrDrop:'Drag & drop the sheet photo here (or paste with Ctrl+V)',ocrSaving:'Saving to Drive…',ocrNoImg:'Not an image',ocrTitle:'Reading the pickup sheet: {d} (column {day})',ocrWait:'Reading… (20–60 s) please wait',ocrNg:'Could not read: {e}',
    ocrOldGas:'GAS is too old for this. Redeploy GAS ver 2026-12-22',ocrNoGas:'Enter the GAS URL and passphrase in settings',
    ocrOk:'Read. Compare with the photo, fix wrong cells, then press "Enter these numbers" (yellow = AI unsure)',ocrNone:'No numbers found in column {day}. {n}',
    ocrNoteT:'Small number = plan. Yellow = AI unsure (check the photo). Orange frame = differs from what was entered before. Blank cells in a bin with numbers are entered as 0. Bins with no numbers are not entered.',
-   ocrGo:'Enter these numbers',ocrRetry:'Retake',ocrAgain:'Read the same photo again',ocrBusyG:'Google is busy ({c}). Retried 4 times. Wait a few minutes and press "Read the same photo again"',ocrDone:'Entered {n} cells from the sheet',ocrUnsureQ:'{n} yellow (unsure) cells. Did you check them with the photo?',ocrExtra:'⚠ Not planned',ocrPrev:'before {v}',ocrLock:'Cannot enter for this day'}
+   ocrGo:'Enter these numbers',ocrRetry:'Retake',ocrAgain:'Read the same photo again',ocrRepick:'Point the column again',ocrBusyG:'Google is busy ({c}). Retried 4 times. Wait a few minutes and press "Read the same photo again"',ocrDone:'Entered {n} cells from the sheet',ocrUnsureQ:'{n} yellow (unsure) cells. Did you check them with the photo?',ocrExtra:'⚠ Not planned',ocrPrev:'before {v}',ocrLock:'Cannot enter for this day'}
 };
 for (const k in T4) Object.assign(T[k], T4[k]);
 let lang = localStorage.getItem('kkb_lang') || 'ja';
@@ -1667,8 +1686,8 @@ $('btnOcr').onclick = () => {
   if (!set.gas || !set.key){ alert(t('ocrNoGas')); return; }
   $('ocrFile').value = ''; $('ocrFile').click();
 };
-$('btnOcrRetry').onclick = () => { $('mOcr').classList.remove('show'); $('btnOcr').onclick(); };
-$('btnOcrCancel').onclick = () => { $('mOcr').classList.remove('show'); ocrRes = null; };
+$('btnOcrRetry').onclick = () => { $('mOcr').classList.remove('show', 'pick'); pk = null; $('btnOcr').onclick(); };
+$('btnOcrCancel').onclick = () => { $('mOcr').classList.remove('show', 'pick'); ocrRes = null; pk = null; };
 // 写真を小さくする（長い辺 2400px・JPEG）：31列×50マスの手書きが読める大きさで、送る量を減らす
 function shrinkPhoto(file){
   return new Promise((ok, ng) => {
@@ -1700,23 +1719,83 @@ document.addEventListener('paste', e => {
   const it = [...(e.clipboardData && e.clipboardData.items || [])].find(x => x.type.startsWith('image/'));
   if (it){ e.preventDefault(); ocrRun(it.getAsFile()); }
 });
-$('btnOcrAgain').onclick = () => { if (ocrLast) ocrRun(null, ocrLast); };
-async function ocrRun(f, durl0){
-  if ((!f && !durl0) || ocrBusy) return;
-  if (f && !/^image\//.test(f.type || 'image/')){ alert(t('ocrNoImg')); return; }
+$('btnOcrAgain').onclick = () => { if (ocrLast) ocrRead(ocrLast); };
+$('btnOcrRepick').onclick = () => { if (!pk || ocrBusy) return; ocrRes = null; $('ocrState').className = ''; $('ocrState').textContent = ''; $('mOcr').classList.add('pick'); drawPick(); };
+/* 2026-12-22e：読む列を写真の上で指す（ポカヨケ）
+   「22日の列」と頼むだけでは、手書きが線をまたぐ紙では、AIがとなりの列（21日）を読んでしまった。
+   そこで、写真の上で列のいちばん上（日付の数字）といちばん下を押してもらい、その列に色の帯を引いた写真をAIに送る。
+   AIには帯の列の日付（hdr）も返してもらい、選んだ日とちがえば赤で止める。 */
+let pk = null;   // {img, durl, p:[{x,y}...], hw:帯の半分の幅(写真のpx)}
+async function ocrRun(f){
+  if (!f || ocrBusy) return;
+  if (!/^image\//.test(f.type || 'image/')){ alert(t('ocrNoImg')); return; }
+  const ad = AD(), day = +ad.date.slice(8);
+  $('ocrTitle').textContent = t('ocrTitle', {d:dLabel(ad.date), day});
+  const st = $('ocrState'); st.className = ''; st.textContent = '';
+  $('mOcr').classList.add('show', 'pick');
+  try{
+    const durl = await shrinkPhoto(f);
+    const img = new Image(); await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = durl; });
+    pk = {img, durl, p:[], hw:Math.max(8, img.width * 0.008)};
+    drawPick();
+  }catch(er){ st.className = 'ng'; st.textContent = t('ocrNg', {e:er.message}); }
+}
+// 帯を写真に描く（cv：描く先、k：写真→描く先の倍率）
+function bandPath(c, k){
+  const [a, b] = pk.p, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L * pk.hw, ny = dx / L * pk.hw;
+  const ext = 0.03;   // 押した点より少し上・下まで帯をのばす
+  const ax = a.x - dx*ext, ay = a.y - dy*ext, bx = b.x + dx*ext, by = b.y + dy*ext;
+  c.beginPath(); c.moveTo((ax+nx)*k, (ay+ny)*k); c.lineTo((bx+nx)*k, (by+ny)*k); c.lineTo((bx-nx)*k, (by-ny)*k); c.lineTo((ax-nx)*k, (ay-ny)*k); c.closePath();
+}
+function paintBand(c, k){
+  if (pk.p.length < 2) return;
+  c.save(); bandPath(c, k); c.fillStyle = 'rgba(255,0,80,0.22)'; c.fill();
+  c.lineWidth = Math.max(1.5, 2*k); c.strokeStyle = 'rgba(255,0,80,0.85)'; c.setLineDash([8*k, 6*k]); c.stroke(); c.restore();
+}
+function drawPick(){
+  const cv = $('ocrCv'), img = pk.img, W = Math.min(1000, $('mOcr').querySelector('.box').clientWidth - 40 || 900);
+  const k = W / img.width; cv.width = W; cv.height = Math.round(img.height * k);
+  const c = cv.getContext('2d'); c.drawImage(img, 0, 0, cv.width, cv.height);
+  paintBand(c, k);
+  for (const q of pk.p){ c.beginPath(); c.arc(q.x*k, q.y*k, 7, 0, 7); c.lineWidth = 3; c.strokeStyle = '#1f5fd0'; c.stroke(); }
+  const day = +AD().date.slice(8);
+  $('ocrPickMsg').textContent = t(pk.p.length === 0 ? 'pk1' : pk.p.length === 1 ? 'pk2' : 'pk3', {day});
+  const two = pk.p.length === 2;
+  for (const id of ['pkLeft','pkRight','pkThin','pkThick','pkGo']) $(id).disabled = !two;
+}
+$('ocrCv').addEventListener('pointerdown', e => {
+  if (!pk) return; e.preventDefault();
+  const r = $('ocrCv').getBoundingClientRect(), k = pk.img.width / r.width;
+  const q = {x:(e.clientX - r.left) * k, y:(e.clientY - r.top) * k};
+  if (pk.p.length >= 2) pk.p = [];
+  pk.p.push(q); drawPick();
+});
+$('pkReset').onclick = () => { if (pk){ pk.p = []; drawPick(); } };
+const pkMove = d => { if (pk && pk.p.length === 2){ const s = pk.hw * d; pk.p.forEach(q => q.x += s); drawPick(); } };
+$('pkLeft').onclick = () => pkMove(-0.5); $('pkRight').onclick = () => pkMove(0.5);
+$('pkThin').onclick = () => { if (pk){ pk.hw = Math.max(4, pk.hw * 0.8); drawPick(); } };
+$('pkThick').onclick = () => { if (pk){ pk.hw = pk.hw * 1.25; drawPick(); } };
+$('pkGo').onclick = () => {
+  if (!pk || pk.p.length < 2) return;
+  const cv = document.createElement('canvas'); cv.width = pk.img.width; cv.height = pk.img.height;
+  const c = cv.getContext('2d'); c.drawImage(pk.img, 0, 0); paintBand(c, 1);
+  ocrRead(cv.toDataURL('image/jpeg', 0.88));
+};
+async function ocrRead(durl){
+  if (!durl || ocrBusy) return;
   const ad = AD(), day = +ad.date.slice(8);
   ocrBusy = true; ocrRes = null;
-  $('ocrTitle').textContent = t('ocrTitle', {d:dLabel(ad.date), day});
+  $('mOcr').classList.remove('pick');
   $('ocrTable').innerHTML = ''; $('ocrNote').textContent = ''; $('btnOcrGo').disabled = true; $('btnOcrAgain').disabled = true;
   const st = $('ocrState'); st.className = ''; st.textContent = t('ocrWait');
-  $('mOcr').classList.add('show');
   try{
-    const durl = durl0 || await shrinkPhoto(f); $('ocrImg').src = durl; ocrLast = durl;
-    const j = await gasCall({action:'ocr', date:ad.date, day, bins:set.bins, parts:arrRows(), image:durl.split(',')[1]});
+    $('ocrImg').src = durl; ocrLast = durl;
+    const j = await gasCall({action:'ocr', date:ad.date, day, bins:set.bins, parts:arrRows(), marked:true, image:durl.split(',')[1]});
     if (!j.res) throw Object.assign(new Error(t('ocrOldGas')), {gas:true});
-    ocrRes = {date:ad.date, day, cells:(j.res.cells||[]).filter(c => c && c.bin >= 1 && c.bin <= 20 && c.part), note:j.res.note||'', photo:j.photo||''};
+    ocrRes = {date:ad.date, day, hdr:j.res.hdr, cells:(j.res.cells||[]).filter(c => c && c.bin >= 1 && c.bin <= 20 && c.part), note:j.res.note||'', photo:j.photo||''};
     if (!ocrRes.cells.some(c => c.n !== null && c.n !== undefined)){ st.className = 'ng'; st.textContent = t('ocrNone', {day, n:ocrRes.note}); drawOcr(); return; }
-    st.className = 'ok'; st.textContent = t('ocrOk'); drawOcr(); $('btnOcrGo').disabled = false;
+    const hdrNg = ocrRes.hdr && +ocrRes.hdr !== day;          // 帯の列の日付がちがう＝列ずれ
+    st.className = hdrNg ? 'ng' : 'ok'; st.textContent = hdrNg ? t('ocrHdrNg', {h:ocrRes.hdr, day}) : t('ocrOk'); drawOcr(); $('btnOcrGo').disabled = false;
   }catch(er){
     st.className = 'ng';
     const busy = /Gemini：(429|500|503)\b/.exec(er.message || '');
@@ -1731,6 +1810,7 @@ function drawOcr(){
   const nb = Math.max(set.bins, ...ocrRes.cells.map(c => c.bin));
   const cell = {}; for (const c of ocrRes.cells){ cell[ocrPart(c.part)+'|'+c.bin] = c; }
   const binHas = b => ocrRes.cells.some(c => c.bin === b && c.n !== null && c.n !== undefined);
+  const onPaper = new Set(ocrRes.cells.map(c => ocrPart(c.part)));   // 紙にのっている品番（のっていない品番は0にしない）
   let h = `<thead><tr><th>${t('part')}</th>`;
   for (let b=1;b<=nb;b++) h += `<th>${b}${t('bin')}</th>`;
   h += '</tr></thead><tbody>';
@@ -1739,7 +1819,7 @@ function drawOcr(){
     h += `<tr><td class="pn">${esc(p)}${extra ? `<small>${t('ocrExtra')}</small>` : ''}</td>`;
     for (let b=1;b<=nb;b++){
       const c = cell[p+'|'+b], pv = pr[b]||0, old = act[p] && act[p][b];
-      let v = c && c.n !== null && c.n !== undefined ? c.n : (binHas(b) ? 0 : '');
+      let v = c && c.n !== null && c.n !== undefined ? c.n : (binHas(b) && onPaper.has(p) ? 0 : '');
       const cls = [c && !c.sure ? 'unsure' : '', v !== '' && old !== undefined && old !== v ? 'chg' : ''].join(' ');
       const tip = [c && c.memo ? c.memo : '', old !== undefined ? t('ocrPrev',{v:old}) : ''].filter(String).join(' / ');
       h += `<td class="${cls}" title="${esc(tip)}"><small>${pv||''}</small><input type="number" min="0" max="999" inputmode="numeric" data-op="${esc(p)}" data-ob="${b}" value="${v}">${tip ? `<small>${esc(tip)}</small>` : ''}</td>`;
@@ -1751,6 +1831,7 @@ function drawOcr(){
 }
 $('btnOcrGo').onclick = async () => {
   if (!ocrRes || !ocrCan() || AD().date !== ocrRes.date){ alert(t('ocrLock')); return; }
+  if (ocrRes.hdr && +ocrRes.hdr !== ocrRes.day && !confirm(t('ocrHdrQ', {h:ocrRes.hdr, day:ocrRes.day}))) return;
   const un = $('ocrTable').querySelectorAll('td.unsure').length;
   if (un && !confirm(t('ocrUnsureQ', {n:un}))) return;
   const a = arrObj(); let n = 0;
